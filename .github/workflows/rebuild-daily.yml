@@ -1,0 +1,60 @@
+# Daily rebuild + price check (12 Dec 2026, docs/seo/PLAN_GSC_FIX_12DEC.md C1).
+#
+# Why: on Amplify the `revalidate` of the pages does not refresh prices — on 12 Dec 2026 the
+# live site still showed the 28 Nov fares, 4 days after the backend changed them on 8 Dec. A
+# build is what brings new fares to the site (amplify.yml clears the fetch cache first), so:
+#   03:00 IST  `rebuild` — POST to the Amplify incoming webhook (secret AMPLIFY_WEBHOOK_URL);
+#   04:00 IST  `prices`  — scripts/seo/price-drift.mjs: the live title / H1 / JSON-LD prices
+#              against the API. A red run = a page shows a price the backend does not charge;
+#              GitHub emails the repo owner about a failed scheduled run.
+#
+# The secret is created by the owner (docs/seo/OWNER_STEPS_GSC_12DEC.md §2: Amplify → Hosting →
+# Build settings → Incoming webhooks; GitHub → Settings → Secrets and variables → Actions).
+# Until it exists the rebuild job says so and ends green — it never fails for a missing secret.
+# By hand: Actions → rebuild-daily → Run workflow (choose rebuild or prices).
+name: rebuild-daily
+
+on:
+  schedule:
+    - cron: '30 21 * * *' # 03:00 IST — rebuild
+    - cron: '30 22 * * *' # 04:00 IST — price check, after the build has gone live
+  workflow_dispatch:
+    inputs:
+      what:
+        description: 'rebuild = trigger an Amplify build now; prices = check the live prices now'
+        type: choice
+        options: [rebuild, prices]
+        default: rebuild
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    if: (github.event_name == 'schedule' && github.event.schedule == '30 21 * * *') || (github.event_name == 'workflow_dispatch' && inputs.what == 'rebuild')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger the Amplify build
+        env:
+          AMPLIFY_WEBHOOK_URL: ${{ secrets.AMPLIFY_WEBHOOK_URL }}
+        run: |
+          if [ -z "$AMPLIFY_WEBHOOK_URL" ]; then
+            echo "::warning title=No AMPLIFY_WEBHOOK_URL secret::Skipped — the repository secret AMPLIFY_WEBHOOK_URL is not set, so no rebuild was triggered. The owner adds it once (docs/seo/OWNER_STEPS_GSC_12DEC.md §2); until then new fares reach the site only with a push to main."
+            exit 0
+          fi
+          curl -fsS -X POST -H 'Content-Type: application/json' -d '{}' "$AMPLIFY_WEBHOOK_URL" > /dev/null
+          echo "Amplify build triggered."
+
+  prices:
+    if: (github.event_name == 'schedule' && github.event.schedule == '30 22 * * *') || (github.event_name == 'workflow_dispatch' && inputs.what == 'prices')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Plain Node, no npm install: the script has no dependencies.
+      - name: Live prices = API prices
+        run: node scripts/seo/price-drift.mjs https://www.hellomycabs.com

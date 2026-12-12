@@ -31,3 +31,10 @@ for (const p of pages) {
   console.log(`${res.status}  ${p}\n     ${title.replace(/&amp;/g, "&")}\n     img ${imgs} · ${types.join(", ")} · fares checked ${checked}`);
 }
 '
+
+# 12 Dec 2026 (PLAN_GSC_FIX_12DEC C1): every price the pages state — title, H1, description,
+# JSON-LD — against the API. On 12 Dec the live site had shown 27 Nov fares for 4 days. Its
+# exit code is this script's: a page with a price the backend does not charge fails the check.
+echo
+echo "== Prices on the pages vs the API (price-drift)"
+node scripts/seo/price-drift.mjs "$HOST"

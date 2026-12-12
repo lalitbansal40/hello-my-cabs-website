@@ -8,8 +8,15 @@ import { listed } from './held-routes';
  * reasons that both matter for ranking: the HTML a crawler receives already contains the
  * prices, and the browser never makes a second round trip to fill them in.
  *
- * Responses are cached for a day and revalidated in the background. Fares change rarely,
- * a route page is re-crawled several times daily, and none of that should reach Mongo.
+ * Responses are cached for a day (`next.revalidate`), so a crawl does not reach Mongo.
+ *
+ * ⚠️ That day is NOT how new fares reach the live site. On Amplify the cached HTML is not
+ * re-rendered: on 12 Dec 2026 the pages still served the 28 Nov deploy's prices, 4 days after
+ * the 8 Dec fare change (Jaipur→Delhi ₹2,800 live, ₹3,200 in the API), while pages first
+ * rendered after 8 Dec were right (docs/seo/PLAN_GSC_FIX_12DEC.md F2). New fares go live with a
+ * BUILD — the daily rebuild (.github/workflows/rebuild-daily.yml, 03:00 IST) with the fetch
+ * cache cleared in amplify.yml preBuild — and scripts/seo/price-drift.mjs checks the live
+ * pages against the API every morning. The revalidate value stays; it is harmless.
  */
 const DAY = 86_400;
 

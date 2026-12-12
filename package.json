@@ -10,6 +10,7 @@
     "audit:measure": "node scripts/audit/measure.mjs",
     "audit:shots": "node scripts/audit/shots.mjs",
     "seo:check": "bash scripts/seo-check.sh",
+    "seo:prices": "node scripts/seo/price-drift.mjs",
     "test:rating": "node scripts/test/rating-summary.mjs",
     "test:seo": "node scripts/test/seo-recovery.mjs",
     "test:rank": "node scripts/test/rank.mjs",

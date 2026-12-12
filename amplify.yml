@@ -11,9 +11,15 @@
 # mysterious.
 #
 # ⚠️ Two things this codebase has do NOT work on Amplify, whatever the version:
-#   · On-demand ISR — POST /api/revalidate returns ok and purges nothing. Prices instead
-#     refresh on their own within 24h via `revalidate = 86400`, so a backend price change
-#     can take up to a day to reach the site.
+#   · On-demand ISR — POST /api/revalidate returns ok and purges nothing.
+#   · Time-based ISR does NOT refresh prices either, whatever `revalidate = 86400` says. On
+#     12 Dec 2026 the live pages still served the HTML of the 28 Nov deploy — 4 days after the
+#     backend fares changed on 8 Dec (Jaipur→Delhi ₹2,800 live vs ₹3,200 in the API; Khatu
+#     ₹1,099 vs ₹2,200), `x-nextjs-cache: HIT`; only pages first rendered after 8 Dec were
+#     right (docs/seo/PLAN_GSC_FIX_12DEC.md F2). What brings new fares to the site is a BUILD:
+#     the daily rebuild (.github/workflows/rebuild-daily.yml → Amplify incoming webhook, 03:00
+#     IST) plus the fetch cache cleared in preBuild below, checked every morning by
+#     scripts/seo/price-drift.mjs. After a fare change, a rebuild is what makes it live.
 #   · Streaming — the funnel's loading.tsx skeletons will not appear; the page simply
 #     arrives complete. Nothing breaks, but the slow-connection reassurance is gone.
 version: 1
@@ -29,6 +35,10 @@ frontend:
         - npm ci
         # Put back the build cache saved outside the deploy (see the build phase).
         - if [ -d .next-cache ]; then mkdir -p .next && rm -rf .next/cache && mv .next-cache .next/cache; fi
+        # Fares must be read from the API at every build; a restored fetch cache served stale
+        # fares (ledger L2, 27 Nov; live titles 12 Dec — PLAN_GSC_FIX_12DEC C1). Only the
+        # fetch cache goes; the Turbopack cache beside it stays.
+        - rm -rf .next/cache/fetch-cache
     build:
       commands:
         # env.ts throws on a missing NEXT_PUBLIC_SITE_URL, so a half-configured

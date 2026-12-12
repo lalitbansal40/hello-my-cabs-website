@@ -16,9 +16,12 @@ import { CACHE_TAG } from '@/lib/api';
  * on-demand ISR, so this returns ok and purges no cache. There is no error to notice —
  * which is the danger, because a deploy script calling it would appear to succeed.
  *
- * What still works there is the 24-hour `revalidate` on each page, so a price change in
- * the backend reaches the site within a day rather than immediately. If that gap ever
- * matters, the fix is the host, not this file.
+ * The 24-hour `revalidate` on each page does not refresh prices there either: on 12 Dec 2026
+ * the live pages still served the 28 Nov deploy's HTML, 4 days after the 8 Dec fare change,
+ * and only pages first rendered after 8 Dec were right (docs/seo/PLAN_GSC_FIX_12DEC.md F2).
+ * A backend price change reaches the site with a BUILD — the daily rebuild
+ * (.github/workflows/rebuild-daily.yml → Amplify incoming webhook, 03:00 IST, or "Run
+ * workflow" by hand), checked by scripts/seo/price-drift.mjs.
  */
 export async function POST(request: Request) {
   const secret = new URL(request.url).searchParams.get('secret');
