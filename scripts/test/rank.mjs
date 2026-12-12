@@ -737,6 +737,130 @@ await test('car drawings: each use points at a symbol the sprite defines (12 = 6
   }
 });
 
+// ── 12 Dec 2026 (docs/seo/PLAN_GSC_FIX_12DEC.md C1, C3, C4, C7) ──────────────────────────
+const textOf = (html) =>
+  html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, ' ');
+
+await test('C3 one drive time: the description, the map caption and the FAQ "How long" answer (and its FAQPage schema) say the same hours on every built Wave 1 route page', async () => {
+  const { wave1RoutePaths } = await import('../seo/lib/tiers.mjs');
+  const pages = wave1RoutePaths().map((p) => [p, builtHtml(p)]).filter(([, h]) => h);
+  if (!pages.length) return console.log('    (no build — skipped)');
+  let checkedFaq = 0;
+  for (const [p, h] of pages) {
+    const desc = (h.match(/<meta name="description" content="([^"]*)"/)?.[1] ?? '').match(/\d+ km, (.+?) of driving\./)?.[1];
+    const caption = [...h.matchAll(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/g)]
+      .map((m) => textOf(m[1]).match(/on the map\..*?\d+ km, (.+?) of driving/)?.[1])
+      .find(Boolean);
+    const faq = textOf(h).match(/How long does the .+? drive take\? About \d+ km, which is (.+?) of driving/)?.[1];
+    const ld = [...h.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
+      .map((m) => JSON.parse(m[1]))
+      .find((d) => d['@type'] === 'FAQPage')
+      ?.mainEntity.find((q) => /^How long does the/.test(q.name))
+      ?.acceptedAnswer.text.match(/which is (.+?) of driving/)?.[1];
+    assert.ok(caption, `${p}: map caption has no drive time`);
+    // A route whose written questions fill the 8 has no "How long" question — nothing to compare.
+    if (faq) assert.equal(faq, caption, `${p}: FAQ "${faq}" ≠ map caption "${caption}"`);
+    assert.equal(ld, faq, `${p}: FAQPage "${ld}" ≠ visible FAQ "${faq}"`);
+    if (faq) checkedFaq++;
+    if (desc) assert.equal(desc, caption, `${p}: description "${desc}" ≠ map caption "${caption}"`);
+  }
+  assert.ok(checkedFaq >= 10, `only ${checkedFaq} pages had a "How long" answer to compare`);
+});
+
+await test('C3 buildRouteFaq: `drive` is the answer when given; hoursFor(km) only without it', async () => {
+  const { sourceModules } = await import('./source-modules.mjs');
+  const mods = await sourceModules({ 'lib/route-faq': 'src/lib/route-faq.ts', 'lib/seo': 'src/lib/seo.ts' });
+  try {
+    const { buildRouteFaq } = await mods.load('lib/route-faq');
+    const base = { A: 'Jaipur', B: 'Kota', km: 274, oneway: null, roundtrip: null, vehicles: [], queries: ['jaipur to kota distance'] };
+    const withDrive = buildRouteFaq({ ...base, drive: '3½–4 hours' });
+    const howLong = withDrive.find((q) => /^How long/.test(q.q));
+    assert.match(howLong.a, /which is 3½–4 hours of driving/);
+    assert.match(withDrive.find((q) => /^How far/.test(q.q)).a, /274 km, 3½–4 hours at the wheel/);
+    const without = buildRouteFaq(base).find((q) => /^How long/.test(q.q));
+    assert.doesNotMatch(without.a, /3½–4 hours/);
+  } finally {
+    mods.close();
+  }
+});
+
+await test('C4 no weekend share: "On weekends" is on no built Wave 1 route page', async () => {
+  const { wave1RoutePaths } = await import('../seo/lib/tiers.mjs');
+  const pages = wave1RoutePaths().map((p) => [p, builtHtml(p)]).filter(([, h]) => h);
+  if (!pages.length) return console.log('    (no build — skipped)');
+  for (const [p, h] of pages) assert.doesNotMatch(textOf(h), /On weekends/i, p);
+});
+
+await test('C7 a Wave 1 route page links no noindex variant page of another route (its own, or a Wave 1 one, only)', async () => {
+  const { wave1RoutePaths, wave1Paths } = await import('../seo/lib/tiers.mjs');
+  const w1 = new Set(wave1Paths());
+  const pages = wave1RoutePaths().map((p) => [p, builtHtml(p)]).filter(([, h]) => h);
+  if (!pages.length) return console.log('    (no build — skipped)');
+  const CARS = ['innova-crysta', 'tempo-traveller-12-seater', 'tempo-traveller-14-seater', 'tempo-traveller-16-seater', 'force-urbania'];
+  for (const [p, h] of pages) {
+    const own = p.replace(/-cab$/, '');
+    const variants = [...h.matchAll(/<a\b[^>]*href="(\/[^"#?]+)"/g)]
+      .map((m) => m[1])
+      .filter((href) => href.endsWith('-round-trip-cab') || CARS.some((c) => href.endsWith(`-${c}`)));
+    // A Wave 1 variant (the footer's /jaipur-to-delhi-round-trip-cab) is indexable — allowed.
+    for (const v of variants) assert.ok(w1.has(v) || v === `${own}-round-trip-cab` || CARS.some((c) => v === `${own}-${c}`), `${p} links ${v}`);
+  }
+});
+
+await test('C1 price-drift: reads title / H1 / description / JSON-LD and compares them with the API, never with a written number', async () => {
+  const { checkPage, expectedFor, heldPairs } = await import('../seo/price-drift.mjs');
+  const api = {
+    fares: [
+      {
+        pickup: 'JAIPUR', drop: 'DELHI',
+        oneway: { vehicles: [{ key: 'hatchback', fare: 3200, total: 3200 }, { key: 'dzire', fare: 3600, total: 3600 }] },
+        roundtrip: { vehicles: [{ key: 'hatchback', fare: 6730 }, { key: 'crysta', fare: 11630 }] },
+      },
+      { pickup: 'DELHI', drop: 'NOIDA', oneway: { vehicles: [{ key: 'hatchback', fare: 4100 }] }, roundtrip: { vehicles: [{ key: 'hatchback', fare: 2500 }] } },
+    ],
+    routes: [
+      { pickup: 'JAIPUR', drop: 'DELHI', fromRupees: 3200 },
+      { pickup: 'JAIPUR', drop: 'AJMER', fromRupees: 1630 },
+      { pickup: 'JAIPUR', drop: 'KHATU_SHYAM_JI', fromRupees: 2200 },
+      { pickup: 'DELHI', drop: 'NOIDA', fromRupees: 4100 },
+    ],
+    airport: { zones: [{ fares: { dzire: 549 } }] },
+    held: heldPairs(),
+  };
+  const page = ({ title, h1, description, low }) =>
+    `<title>${title}</title><meta name="description" content="${description}"/><h1 class="x">${h1}</h1>` +
+    `<script type="application/ld+json">${JSON.stringify({ '@type': 'Service', offers: { '@type': 'AggregateOffer', lowPrice: low } })}</script>`;
+  const fresh = checkPage('/jaipur-to-delhi-cab', page({ title: 'Jaipur to Delhi Cab @ ₹3,200 | One Way Taxi', h1: 'Jaipur to Delhi Taxi Service — One Way Cab @ ₹3,200', description: 'Book Jaipur to Delhi cab from ₹3,200 one way + GST &amp; toll.', low: 3200 }), api);
+  assert.equal(fresh.ok, true, JSON.stringify(fresh.rows));
+  const stale = checkPage('/jaipur-to-delhi-cab', page({ title: 'Jaipur to Delhi Cab @ ₹2,800 | One Way Taxi', h1: 'x @ ₹2,800', description: 'Book Jaipur to Delhi cab from ₹2,800 one way.', low: 2800 }), api);
+  assert.equal(stale.ok, false);
+  assert.deepEqual(stale.rows.map((r) => [r.field, r.page, r.api]), [['title', 2800, 3200], ['h1', 2800, 3200], ['ld', 2800, 3200], ['description', 2800, 3200]]);
+  // A cheaper round trip is the lowPrice of the page's offers (Delhi→Noida), not a mismatch.
+  assert.equal(checkPage('/delhi-to-noida-cab', page({ title: 'x @ ₹4,100', h1: 'y @ ₹4,100', description: 'from ₹4,100 one way', low: 2500 }), api).ok, true);
+  assert.equal(expectedFor('/jaipur-to-delhi-round-trip-cab', api).price, 6730);
+  // City: the title is the cheapest listed route out of it; every "{Town} ₹N" is that pair's.
+  const city = checkPage('/cab-service-in-jaipur', page({ title: 'Taxi Service in Jaipur @ ₹1,099 | Outstation', h1: 'h', description: 'Taxi service in Jaipur with a driver — outstation one way to Khatu Shyam Ji ₹1,099, Ajmer ₹1,630, Delhi ₹3,200, fixed before you leave.', low: 0 }), api);
+  assert.deepEqual(city.rows.filter((r) => r.page !== r.api).map((r) => r.field), ['title', 'description Khatu Shyam Ji']);
+  assert.equal(checkPage('/jaipur-airport-taxi', page({ title: 'Jaipur Airport Taxi @ ₹549 | Fixed Fare Cab 24×7', h1: 'h', description: 'Jaipur Airport taxi from ₹549 to the city.', low: 0 }), api).ok, true);
+  assert.equal(checkPage('/about', '<title>About</title>', api), null);
+  assert.ok(!readFileSync('scripts/seo/price-drift.mjs', 'utf8').match(/from ['"](?!node:|\.)/), 'no dependency: the daily job runs it without npm install');
+});
+
+await test('C1 daily rebuild: the workflow no-ops without AMPLIFY_WEBHOOK_URL and runs price-drift; Amplify clears the fetch cache before the build', async () => {
+  const wf = readFileSync('.github/workflows/rebuild-daily.yml', 'utf8');
+  assert.match(wf, /cron: '30 21 \* \* \*'/);
+  assert.match(wf, /cron: '30 22 \* \* \*'/);
+  assert.match(wf, /workflow_dispatch/);
+  assert.match(wf, /if \[ -z "\$AMPLIFY_WEBHOOK_URL" \]; then[\s\S]*?exit 0/);
+  assert.match(wf, /node scripts\/seo\/price-drift\.mjs/);
+  const amp = readFileSync('amplify.yml', 'utf8');
+  const restore = amp.indexOf('mv .next-cache .next/cache; fi');
+  const clear = amp.indexOf('- rm -rf .next/cache/fetch-cache');
+  assert.ok(restore > 0 && clear > restore && clear < amp.indexOf('npm run build'), 'fetch cache cleared after the restore, before the build');
+  assert.match(readFileSync('scripts/seo/after-deploy.sh', 'utf8'), /price-drift\.mjs "\$HOST"\s*$/);
+});
+
 // @@more-tests@@
 
 if (failures.length) {

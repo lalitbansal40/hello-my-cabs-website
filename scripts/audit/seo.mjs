@@ -14,18 +14,20 @@
  * still measured and still printed — it just does not fail the run.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { checkPage, loadApi } from '../seo/price-drift.mjs';
 
 const HOST = (process.env.BASE_URL ?? 'http://localhost:3100').replace(/\/+$/, '');
 const LEVEL = process.env.SEO_LEVEL ?? 'all';
 
 /** Which checks fail the run at each level. Everything is always measured and printed. */
 const GATED = {
-  // 12 (fare table) is gated everywhere: a route page without its prices is broken at
-  // every level, not a target still to be reached.
-  a: [1, 2, 7, 8, 9, 12],
-  b: [1, 2, 3, 7, 8, 9, 10, 12],
-  c: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12],
-  all: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  // 12 (fare table) and 14 (prices = the API's, 12 Dec 2026) are gated everywhere: a route
+  // page without its prices, or with prices the backend does not charge, is broken at every
+  // level, not a target still to be reached.
+  a: [1, 2, 7, 8, 9, 12, 14],
+  b: [1, 2, 3, 7, 8, 9, 10, 12, 14],
+  c: [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 14],
+  all: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14],
 };
 const gated = GATED[LEVEL] ?? GATED.all;
 
@@ -131,6 +133,17 @@ function readPage(path, html) {
     ),
     fareRows: Number(pick(/data-fare-rows="(\d+)"/) ?? 0),
     faq: [...html.matchAll(/<summary\b/g)].length,
+    // The FAQ accordion's own items (components/site/Faq.tsx) and the FAQPage questions —
+    // check 5 wants them equal (12 Dec 2026).
+    faqItems: [...html.matchAll(/class="faq-item\b/g)].length,
+    faqLd: ld.reduce((n, block) => {
+      try {
+        const d = JSON.parse(block);
+        return n + (d['@type'] === 'FAQPage' && Array.isArray(d.mainEntity) ? d.mainEntity.length : 0);
+      } catch {
+        return n;
+      }
+    }, 0),
     words: text.split(' ').filter(Boolean).length,
     text,
     main: mainText(html),
@@ -217,8 +230,23 @@ function tierOf(path) {
   return A_SET.has(k) ? 'A' : B_SET.has(k) ? 'B' : 'C';
 }
 // V — a route's variant page: about one thing (the round trip, or one car), so shorter.
-const WORD_TARGET = { A: 3200, B: 2200, C: 1500, V: 1200 };
-const FAQ_TARGET = { A: 20, B: 14, C: 10, V: 8 };
+/**
+ * Word floors (12 Dec 2026, PLAN_GSC_FIX_12DEC C9): the targets from before 27 Nov (A 3200,
+ * B 2200, C 1500, V 1200) predate the 27 Nov cuts (FAQ 20 → 8, one fare table) and the 12 Dec
+ * cut of text shared by every route (C6), so they failed pages for being less repetitive. Now
+ * a floor against thin pages: the median of each tier on the 12 Dec build, less 10% (A 2986,
+ * B 1980, C 1670, V 1750 words on the one Wave 1 variant), rounded down. Before C6 the medians
+ * were A 3087, B 2165, C 1818.
+ */
+const WORD_TARGET = { A: 2680, B: 1780, C: 1500, V: 1570 };
+/**
+ * Questions (12 Dec 2026, PLAN_GSC_FIX_12DEC C9): the 27 Nov policy (ledger L14, route-faq.ts
+ * FAQ_MAX) caps a route page at 8 questions, so the old "tier A wants 20" failed all 16 routes
+ * on every run and hid real failures. A route page: 6–8, and the FAQPage schema says exactly
+ * the questions shown. A variant page (round trip, by car) was not capped by L14: at least 6,
+ * the same count in the schema.
+ */
+const FAQ_RANGE = { A: [6, 8], B: [6, 8], C: [6, 8], V: [6, Infinity] };
 
 const isLanding = (p) =>
   routeOf(p) || variantOf(p) || /^\/cab-service-in-/.test(p) || /-(taxi|rental)$/.test(p);
@@ -396,7 +424,7 @@ const landing = pages.filter((p) => isLanding(p.path));
     const t = tierOf(p.path);
     if (!t) continue;
     if (p.words < WORD_TARGET[t])
-      bad.push(`${p.words} words (tier ${t} wants ${WORD_TARGET[t]})  ${p.path}`);
+      bad.push(`${p.words} words (tier ${t} floor ${WORD_TARGET[t]})  ${p.path}`);
   }
   const routes = pages.filter((p) => routeOf(p.path));
   const avg = routes.length
@@ -404,7 +432,7 @@ const landing = pages.filter((p) => isLanding(p.path));
     : 0;
   check(
     4,
-    'Words per route page, by tier',
+    'Words per route page, by tier (floor: tier median − 10%)',
     bad,
     `${routes.length} route pages, average ${avg} words`,
   );
@@ -416,10 +444,14 @@ const landing = pages.filter((p) => isLanding(p.path));
   for (const p of pages) {
     const t = tierOf(p.path);
     if (!t) continue;
-    if (p.faq < FAQ_TARGET[t])
-      bad.push(`${p.faq} questions (tier ${t} wants ${FAQ_TARGET[t]})  ${p.path}`);
+    const [lo, hi] = FAQ_RANGE[t];
+    const want = hi === Infinity ? `${lo}+` : `${lo}–${hi}`;
+    if (p.faqItems < lo || p.faqItems > hi)
+      bad.push(`${p.faqItems} questions (tier ${t} wants ${want})  ${p.path}`);
+    if (p.faqItems !== p.faqLd)
+      bad.push(`${p.faqItems} questions shown, ${p.faqLd} in the FAQPage schema  ${p.path}`);
   }
-  check(5, 'Questions answered per route page', bad);
+  check(5, 'Questions per route page (6–8 on a route, = the FAQPage count)', bad);
 }
 
 // 6 ── Inbound internal links
@@ -605,6 +637,35 @@ const landing = pages.filter((p) => isLanding(p.path));
     if (t && h && t !== h) bad.push(`title ₹${t} ≠ heading ₹${h}  ${p.path}`);
   }
   check(13, 'Titles and headings: no broken text, same fare', bad);
+}
+
+// 14 ── Prices = the API's
+{
+  /**
+   * 12 Dec 2026 (PLAN_GSC_FIX_12DEC C9): the live pages had shown 27 Nov fares for 4 days in
+   * the title, H1, description and Product JSON-LD. Every priced page in the sitemap against
+   * /public/fares/all, /public/routes and the airport transfer — the comparison of
+   * scripts/seo/price-drift.mjs (npm run seo:prices), which also covers the noindex routes.
+   */
+  const bad = [];
+  let compared = 0;
+  const apiBase = process.env.API_BASE_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? 'https://api.hellomycabs.com/api/v1';
+  let api = null;
+  try {
+    api = await loadApi(apiBase);
+  } catch (e) {
+    bad.push(`cannot read the API (${apiBase}): ${e.message}`);
+  }
+  if (api) {
+    for (const p of pages) {
+      const c = checkPage(p.path, cache.get(p.path).body, api);
+      if (!c) continue;
+      compared++;
+      for (const r of c.rows)
+        if (r.page !== r.api) bad.push(`${r.field} ₹${r.page ?? '—'} ≠ API ₹${r.api ?? '—'}  ${p.path}`);
+    }
+  }
+  check(14, 'Title / H1 / description / JSON-LD prices = the API', bad, `${compared} priced pages`);
 }
 
 // ── Scorecard ────────────────────────────────────────────────────────────────
