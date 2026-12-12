@@ -109,8 +109,20 @@ try {
       // 27 Nov 2026: the hand-written TEXT_REVISED date (lib/sitemap-entries.ts) joins the guides'
       // own dates and the route-figures date. Nothing may carry today's build time.
       const written = new Set(['2026-11-27']);
+      // 12 Dec 2026 (PLAN_GSC_FIX_12DEC C2): FARES_REVISED, on exactly the pages whose shown
+      // prices changed in the C1 rebuild (the price-drift "before" table) — no other page.
+      const FARES = '2026-12-12';
+      const repriced = new Set(['/', '/routes', '/jaipur-to-delhi-cab', '/jaipur-to-delhi-round-trip-cab',
+        '/jaipur-to-khatu-shyam-ji-cab', '/khatu-shyam-ji-to-jaipur-cab', '/kota-to-delhi-cab',
+        '/cab-service-in-jaipur', '/cab-service-in-khatu-shyam-ji', '/cab-service-in-kota']);
+      const pathOf = (url) => new URL(url).pathname.replace(/\/$/, '') || '/';
+      const dated = pages.filter((p) => p.lastModified && new Date(p.lastModified).toISOString().slice(0, 10) === FARES).map((p) => pathOf(p.url));
+      // (The fixture catalogue has only some of them; every one it has must carry the date.)
+      const listed = pages.map((p) => pathOf(p.url)).filter((x) => repriced.has(x));
+      assert.ok(listed.length >= 4, 'the fixture lists repriced pages');
+      assert.deepEqual(dated.sort(), listed.sort(), 'FARES_REVISED on exactly the repriced pages');
       for (const page of pages) {
-        if (page.lastModified && !new URL(page.url).pathname.startsWith('/guides/'))
+        if (page.lastModified && !new URL(page.url).pathname.startsWith('/guides/') && !repriced.has(pathOf(page.url)))
           assert.ok(written.has(new Date(page.lastModified).toISOString().slice(0, 10)) || /T10:00:00/.test(new Date(page.lastModified).toISOString()), `${page.url} ${page.lastModified}`);
         // (Route pages with our own trip figures are dated too — see 'sitemap-insights-date'.)
         assert.ok(page.url.startsWith('https://www.hellomycabs.com'));
@@ -132,8 +144,9 @@ try {
       try {
         const pages = await sitemap();
         const jd = pages.find((p) => p.url.endsWith('/jaipur-to-delhi-cab'));
-        // 27 Nov 2026: the newer of the figures' date and the page's TEXT_REVISED date.
-        assert.equal(new Date(jd.lastModified).toISOString().slice(0, 10), '2026-11-27');
+        // 27 Nov 2026: the newer of the figures' date and the page's TEXT_REVISED date —
+        // and since 12 Dec 2026 FARES_REVISED for a repriced page (Jaipur→Delhi, C2).
+        assert.equal(new Date(jd.lastModified).toISOString().slice(0, 10), '2026-12-12');
         assert.equal(new Date(pages.find((p) => p.url.endsWith('/jaipur-to-agra-cab')).lastModified).toISOString().slice(0, 10), '2026-11-27');
       } finally {
         delete globalThis.__hmcInsights;
@@ -418,10 +431,12 @@ try {
       assert.equal(seen.get('https://www.hellomycabs.com/cab-service-in-jaipur'), 'cities');
       assert.equal(seen.get('https://www.hellomycabs.com/dzire-taxi'), 'vehicles');
       // No group invents a date: guides carry their own, the rest only the written TEXT_REVISED
-      // date (or a route's newer figures date) — never the build time.
+      // date (or a route's newer figures date, or FARES_REVISED on a repriced page, 12 Dec
+      // 2026) — never the build time.
+      const fares = (page) => new Date(page.lastModified).toISOString() === '2026-12-12T00:00:00.000Z';
       for (const id of ids) {
         for (const page of await groupSitemap({ id: Promise.resolve(id) })) {
-          if (id !== 'guides' && page.lastModified) assert.ok(new Date(page.lastModified) <= new Date('2026-11-27T23:59:59Z') || /T10:00:00/.test(new Date(page.lastModified).toISOString()), page.url);
+          if (id !== 'guides' && page.lastModified) assert.ok(new Date(page.lastModified) <= new Date('2026-11-27T23:59:59Z') || fares(page) || /T10:00:00/.test(new Date(page.lastModified).toISOString()), page.url);
         }
       }
     },
@@ -468,8 +483,13 @@ try {
       assert.equal(new Set(t1).size, t1.length, 'no duplicate Tier 1 route');
       assert.equal(new Set(t3).size, t3.length, 'no duplicate Tier 3 route');
       // 27 Nov 2026: Tier 3 = WAVE2 (29) + WAVE3 (22) + NO_DEMAND (14).
+      // 12 Dec 2026 (PLAN_GSC_FIX_12DEC C8): WAVE2 34, WAVE3 24, NO_DEMAND 15.
       assert.equal(t3.length, tiers.WAVE2_ROUTES.length + tiers.WAVE3_ROUTES.length + tiers.NO_DEMAND_ROUTES.length);
-      assert.equal(t3.length, 69); // 65 on 27 Nov + 4 new catalogue routes (keyword files, Step 5)
+      // 65 on 27 Nov + 4 new catalogue routes (keyword files, Step 5) + 4 queued on 12 Dec
+      // (Jaipur→Bikaner; Kota→Udaipur, Jodhpur, Jaisalmer).
+      assert.equal(t3.length, 73);
+      for (const [a, b] of [['JAIPUR', 'BIKANER'], ['KOTA', 'UDAIPUR'], ['KOTA', 'JODHPUR'], ['KOTA', 'JAISALMER']])
+        assert.equal(tiers.isIndexableRoute(a, b), false, `${a}>${b} is queued, not indexable`);
       assert.ok(t1.every((r) => !t3.includes(r)), 'a route is in one tier only');
       for (const [a, b] of tiers.TIER3_ROUTES) {
         assert.equal(held.isThinRoute(a, b), true, `${a}>${b} noindex`);

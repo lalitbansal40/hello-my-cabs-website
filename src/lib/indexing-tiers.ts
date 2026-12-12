@@ -185,6 +185,11 @@ export const WAVE2_ROUTES: ReadonlyArray<readonly [string, string]> = [
   ['JAISALMER', 'JODHPUR'],
   ['JODHPUR', 'UDAIPUR'],
   ['UDAIPUR', 'JODHPUR'],
+  // 12 Dec 2026 (PLAN_GSC_FIX_12DEC C8) — queued, NOT indexable: the page stays `noindex,
+  // follow` and out of the sitemaps until Wave 2 is released. Owner's fixed fare ₹4,700 (8 Dec,
+  // live API); Bikaner 97 pickups/90 d (KEYWORD_FILES_PAGE_DECISIONS_27NOV.csv). Autocomplete:
+  // 5 on 27 Nov (same CSV); 12 Dec, "jaipur to bikaner taxi" 6 suggestions, "… cab" 9.
+  ['JAIPUR', 'BIKANER'],
 ];
 
 export const WAVE3_ROUTES: ReadonlyArray<readonly [string, string]> = [
@@ -210,6 +215,12 @@ export const WAVE3_ROUTES: ReadonlyArray<readonly [string, string]> = [
   ['KOTA', 'DELHI_AIRPORT'],
   ['AJMER', 'NOIDA'],
   ['HARIDWAR', 'AJMER'],
+  // 12 Dec 2026 (PLAN_GSC_FIX_12DEC C8), new owner fares of 8 Dec, queued — not indexable.
+  // Google India autocomplete, 12 Dec ("{a} to {b} taxi" / "{a} to {b} cab", suggestions naming
+  // both towns): Kota→Udaipur 8 / 5 — 7 on 27 Nov (KEYWORD_FILES_PAGE_DECISIONS_27NOV.csv) and
+  // 7 duties/90 d, so below the ≥ 8 of Wave 2 on the recorded count; Kota→Jodhpur 3 / 2.
+  ['KOTA', 'UDAIPUR'],
+  ['KOTA', 'JODHPUR'],
 ];
 
 export const NO_DEMAND_ROUTES: ReadonlyArray<readonly [string, string]> = [
@@ -227,6 +238,9 @@ export const NO_DEMAND_ROUTES: ReadonlyArray<readonly [string, string]> = [
   ['SIKAR', 'KOTA'],
   ['SIKAR', 'AJMER'],
   ['HARIDWAR', 'KOTA'],
+  // 12 Dec 2026 (PLAN_GSC_FIX_12DEC C8): Kota→Jaisalmer (owner fare of 8 Dec) — 0 autocomplete
+  // suggestions for "kota to jaisalmer taxi" and "… cab" (12 Dec).
+  ['KOTA', 'JAISALMER'],
 ];
 
 /**

@@ -39,6 +39,31 @@ const TEXT_REVISED = new Date('2026-11-27');
 const TEXT_REVISED_PATHS = new Set(['/', '/about', '/jaipur-airport-taxi']);
 const newer = (a?: Date, b?: Date) => (a && b ? (a > b ? a : b) : a ?? b);
 
+/**
+ * The day the visible prices of these pages changed (12 Dec 2026, PLAN_GSC_FIX_12DEC C2): the
+ * owner's fares of 8 Dec reached the site only with the rebuild of the C1 deploy. The list is
+ * the "before" run of scripts/seo/price-drift.mjs against production on 12 Dec — the Wave 1
+ * pages whose title, H1, description, fare table or JSON-LD price differed from the API — plus
+ * `/` and `/routes`, whose listed fares changed too. No other lastmod moves. Set the date to
+ * the deploy day; move it, and the list, only when a page's shown prices really change again.
+ */
+const FARES_REVISED = new Date('2026-12-12');
+const FARE_REVISED_PATHS = new Set([
+  '/',
+  '/routes',
+  '/jaipur-to-delhi-cab',
+  '/jaipur-to-delhi-round-trip-cab',
+  '/jaipur-to-khatu-shyam-ji-cab',
+  '/khatu-shyam-ji-to-jaipur-cab',
+  '/kota-to-delhi-cab',
+  '/cab-service-in-jaipur',
+  '/cab-service-in-khatu-shyam-ji',
+  '/cab-service-in-kota',
+]);
+/** A page's lastmod, moved to FARES_REVISED when its prices changed then. */
+const withFares = (path: string, date?: Date) =>
+  FARE_REVISED_PATHS.has(path) ? newer(date, FARES_REVISED) : date;
+
 /** The sitemap groups (13 Nov 2026) — one file each, so Search Console reports each part's indexing separately. */
 export const SITEMAP_GROUPS = ['core', 'cities', 'routes', 'vehicles', 'guides'] as const;
 export type SitemapGroup = (typeof SITEMAP_GROUPS)[number];
@@ -53,9 +78,10 @@ export async function sitemapEntries(): Promise<
   Array<{ group: SitemapGroup; entry: MetadataRoute.Sitemap[number] }>
 > {
   const staticPages: MetadataRoute.Sitemap = [
-    { url: env.siteUrl, lastModified: TEXT_REVISED, changeFrequency: 'weekly', priority: 1 },
+    { url: env.siteUrl, lastModified: withFares('/', TEXT_REVISED), changeFrequency: 'weekly', priority: 1 },
     {
       url: `${env.siteUrl}/routes`,
+      lastModified: withFares('/routes'),
       changeFrequency: 'weekly',
       priority: 0.9,
     },
@@ -147,7 +173,8 @@ export async function sitemapEntries(): Promise<
       .filter((c) => isIndexableCity(c))
       .map((c) => ({
         url: `${env.siteUrl}${cityPath(c)}`,
-        lastModified: TEXT_REVISED, // outstation + hourly sections, 27 Nov 2026
+        // Outstation + hourly sections, 27 Nov 2026; the fares, 12 Dec on the repriced ones.
+        lastModified: withFares(cityPath(c), TEXT_REVISED),
         changeFrequency: 'weekly' as const,
         priority: 0.7,
         // The city's route map (app/[slug]/map.svg) — its picture, for image search.
@@ -175,7 +202,10 @@ export async function sitemapEntries(): Promise<
         url: `${env.siteUrl}${routePath(r.pickup, r.drop)}`,
         // Every Wave 1 route's text changed on 27 Nov 2026 (door to door, family, FAQ); the
         // insights date wins when it is newer.
-        lastModified: newer(insightsDate.get(`${r.pickup}>${r.drop}`), TEXT_REVISED),
+        lastModified: withFares(
+          routePath(r.pickup, r.drop),
+          newer(insightsDate.get(`${r.pickup}>${r.drop}`), TEXT_REVISED),
+        ),
         changeFrequency: 'weekly' as const,
         priority: 0.8,
         // The route's map (app/[slug]/map.svg) — the page's picture, for image search.
@@ -186,6 +216,7 @@ export async function sitemapEntries(): Promise<
       .filter((v) => isIndexableVariantPath(v.path))
       .map((v) => ({
         url: `${env.siteUrl}${v.path}`,
+        ...(FARE_REVISED_PATHS.has(v.path) ? { lastModified: withFares(v.path) } : {}),
         changeFrequency: 'weekly' as const,
         priority: 0.6,
         // The route's map — the same road (app/[slug]/map.svg).
