@@ -22,6 +22,14 @@ export interface RouteFaqInput {
   A: string;
   B: string;
   km?: number;
+  /**
+   * The drive time the rest of the page prints (lib/route-distance.ts `driveTime`), e.g.
+   * "3½–4 hours". Given, every "how long" answer uses it, so the description, the map caption
+   * and the FAQ (and its FAQPage schema) say one thing (12 Dec 2026, PLAN_GSC_FIX_12DEC C3:
+   * /jaipur-to-kota-cab said "3½–4 hours" above and "5–7 hours" in the FAQ). Without it, the
+   * rough `hoursFor(km)` band as before.
+   */
+  drive?: string;
   oneway: OnewayFare | null;
   roundtrip: RoundtripFare | null;
   vehicles: Vehicle[];
@@ -48,6 +56,7 @@ export function buildRouteFaq({
   A,
   B,
   km,
+  drive,
   oneway,
   roundtrip,
   vehicles,
@@ -57,6 +66,7 @@ export function buildRouteFaq({
   queries = [],
 }: RouteFaqInput): Q[] {
   const out: Q[] = [];
+  const hours = (k: number) => drive ?? hoursFor(k);
   // Whether the road leaves the state — the one fact that changes what "state entry tax"
   // means on this route, and a sentence each answer can carry that is true of this route only.
   const fromState = states?.from || null;
@@ -112,9 +122,7 @@ export function buildRouteFaq({
   if (km) {
     out.push({
       q: `How long does the ${A} to ${B} drive take?`,
-      a: `About ${km} km, which is ${hoursFor(
-        km,
-      )} of driving depending on traffic and how many stops you make.${
+      a: `About ${km} km, which is ${hours(km)} of driving depending on traffic and how many stops you make.${
         crossesState
           ? ` The road runs from ${fromState} into ${toState}, and the state border is part of that time.`
           : fromState
@@ -125,9 +133,7 @@ export function buildRouteFaq({
     if (km >= 500) {
       out.push({
         q: `Is ${A} to ${B} too far for one day?`,
-        a: `At ${km} km it is a long day — ${hoursFor(
-          km,
-        )} at the wheel before any stops. Most people leave early and break the journey once. If you would rather split it over two days, tell us when you book and the driver plans the run around it.`,
+        a: `At ${km} km it is a long day — ${hours(km)} at the wheel before any stops. Most people leave early and break the journey once. If you would rather split it over two days, tell us when you book and the driver plans the run around it.`,
       });
     }
     if (km <= 150) {
@@ -298,7 +304,7 @@ export function buildRouteFaq({
   if (km && asked(/distance|kitna|kitni|doori|duri|kilomet/)) {
     out.push({
       q: `How far is ${B} from ${A} by road?`,
-      a: `${km} km, ${hoursFor(km)} at the wheel. The fare is for that distance, door to door.`,
+      a: `${km} km, ${hours(km)} at the wheel. The fare is for that distance, door to door.`,
     });
   }
   if (cheapest && asked(/one way/)) {

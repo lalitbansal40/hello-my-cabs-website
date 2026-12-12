@@ -7,7 +7,8 @@ import { guidePath } from '@/content/guides';
 import { JsonLd, breadcrumbSchema, faqSchema, serviceSchema, webPageSchema } from '@/lib/schema';
 import { FaresChecked, faresCheckedAt } from '@/components/site/FaresChecked';
 import { env } from '@/lib/env';
-import { hoursFor, rupees } from '@/lib/seo';
+import { rupees } from '@/lib/seo';
+import { driveTime, routeDistance } from '@/lib/route-distance';
 import { CAR_VARIANT_VEHICLES, hasCarPage, hasRoundTripPage } from '@/lib/route-variants';
 import { BookingWidget } from '@/components/BookingWidget';
 import { RouteBanner } from '@/components/site/RouteBanner';
@@ -41,7 +42,7 @@ export async function RouteVariantPage({
   /** Set for a route-by-car page; absent for the round-trip page. */
   vehicle?: string;
 }) {
-  const [cities, vehicles, oneway, day1, day2, day3, packages, backOneway] = await Promise.all([
+  const [cities, vehicles, oneway, day1, day2, day3, packages, backOneway, catalogue, insights] = await Promise.all([
     api.cities().catch(() => []),
     api.vehicles().catch(() => ({ intercity: [], roundTripOnly: [] })),
     api.onewayFare(pickup, drop).catch(() => null),
@@ -51,6 +52,10 @@ export async function RouteVariantPage({
     api.localPackages().catch(() => []),
     // The way back, for the car page's "and home again" answer — only when it is priced.
     vehicle ? api.onewayFare(drop, pickup).catch(() => null) : Promise.resolve(null),
+    // The route's row and its measured road (route-insights), for one distance and one drive
+    // time — the ones the route page, its title and its map print (lib/route-distance.ts).
+    api.routes().catch(() => ({ count: 0, routes: [] })),
+    api.routeInsights(pickup, drop),
   ]);
   // The same refusal as the route page: no page without its fares at build time.
   if (process.env.NEXT_PHASE === 'phase-production-build' && (!oneway || !day1)) {
@@ -62,7 +67,15 @@ export async function RouteVariantPage({
   const to = cities.find((c) => c.name === drop);
   const A = from?.label ?? cityTitle(pickup);
   const B = to?.label ?? cityTitle(drop);
-  const km = day1.distanceKm ?? oneway?.distanceKm;
+  // One distance and one drive time (12 Dec 2026, PLAN_GSC_FIX_12DEC C3): the same as the route
+  // page — the measured road when there is one — never a second `hoursFor` estimate.
+  const dist = routeDistance({
+    row: catalogue.routes.find((r) => r.pickup === pickup && r.drop === drop),
+    insights,
+    fareKm: day1.distanceKm ?? oneway?.distanceKm,
+  });
+  const km = dist?.km;
+  const drive = dist ? driveTime(dist) : undefined;
   const all: Vehicle[] = [...vehicles.intercity, ...vehicles.roundTripOnly];
   const byDays = [day1, day2, day3].filter((x): x is RoundtripFare => Boolean(x));
   const oneOf = (key: string) => {
@@ -116,6 +129,7 @@ export async function RouteVariantPage({
           A,
           B,
           km,
+          drive,
           car,
           carOne,
           carRound,
@@ -129,7 +143,7 @@ export async function RouteVariantPage({
             return v ? (v.total ?? v.fare) : null;
           })(),
         })
-      : roundFaq({ A, B, km, day1, byDays, rows: roundRows })),
+      : roundFaq({ A, B, km, drive, day1, byDays, rows: roundRows })),
     ...ownFaq,
   ];
   // The two ends of the trip, from the same city notes the route page uses.
@@ -212,7 +226,7 @@ export async function RouteVariantPage({
             </p>
             {km ? (
               <p className="rise rise-4 mt-6 text-small text-white/60">
-                About {km} km each way · estimated driving time: {hoursFor(km)} each way.
+                About {km} km each way · estimated driving time: {drive} each way.
                 Traffic and stops can change the time; billed kilometres are shown in the fare table.
               </p>
             ) : null}
@@ -538,6 +552,7 @@ function roundFaq({
   A,
   B,
   km,
+  drive,
   day1,
   byDays,
   rows,
@@ -545,6 +560,8 @@ function roundFaq({
   A: string;
   B: string;
   km?: number;
+  /** The page's one drive time (driveTime of routeDistance). */
+  drive?: string;
   day1: RoundtripFare;
   byDays: RoundtripFare[];
   rows: Row[];
@@ -591,7 +608,7 @@ function roundFaq({
   if (km) {
     out.push({
       q: 'How long is the drive each way?',
-      a: `${km} km, ${hoursFor(km)} of driving each way before any stops.`,
+      a: `${km} km, ${drive} of driving each way before any stops.`,
     });
   }
   out.push(
@@ -611,6 +628,7 @@ function carFaq({
   A,
   B,
   km,
+  drive,
   car,
   carOne,
   carRound,
@@ -624,6 +642,8 @@ function carFaq({
   A: string;
   B: string;
   km?: number;
+  /** The page's one drive time (driveTime of routeDistance). */
+  drive?: string;
   car: Vehicle;
   carOne: number | null;
   carRound: number | null;
@@ -683,7 +703,7 @@ function carFaq({
   if (km) {
     out.push({
       q: `How long does the ${A} to ${B} drive take in ${an} ${name}?`,
-      a: `${km} km, ${hoursFor(km)} of driving depending on traffic and stops — the same road and the same time as any car.`,
+      a: `${km} km, ${drive} of driving depending on traffic and stops — the same road and the same time as any car.`,
     });
   }
   out.push(

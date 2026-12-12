@@ -21,6 +21,7 @@ export function PickupAreas({
   areas,
   ownRoutes,
   about,
+  aboutHref,
   points = [],
   places = [],
 }: {
@@ -33,6 +34,12 @@ export function PickupAreas({
   ownRoutes: ReadonlyArray<readonly [string, string]>;
   /** What being collected in this city is like (content/cities, cityPickup). */
   about?: string;
+  /**
+   * Where the whole note lives (the city page's #pickup) when `about` is only its first
+   * sentence (12 Dec 2026) — linked as "Pickup areas in {A}". Set, the city's areas and
+   * stations are left to that page too.
+   */
+  aboutHref?: string;
   /** Stations, airport, bus stands people are collected from. */
   points?: ReadonlyArray<string>;
 }) {
@@ -46,9 +53,28 @@ export function PickupAreas({
     <section className="pt-24">
       <h2 className="font-display text-balance text-h2">Picking up in {A}</h2>
       {about ? (
-        <p className="mt-6 max-w-measure text-pretty text-body text-hmc-secondary">{about}</p>
+        <p className="mt-6 max-w-measure text-pretty text-body text-hmc-secondary">
+          {about}
+          {aboutHref ? (
+            <>
+              {' '}
+              <Link href={aboutHref} className="font-semibold text-hmc-link underline-offset-2 hover:underline">
+                Pickup areas in {A}
+              </Link>
+            </>
+          ) : null}
+        </p>
       ) : null}
-      {places.length > 0 ? (
+      {aboutHref ? (
+        // The city's areas, stations and booking tips are the same on every route out of it —
+        // on the route page they read as one template (98% shared bigrams, Jaipur→Kota vs
+        // Jaipur→Sikar, 12 Dec 2026), so they live on the city page linked above. What is this
+        // route's own stays: the fare to B does not depend on where in A you are.
+        <p className="mt-4 max-w-measure text-pretty text-body text-hmc-secondary">
+          The driver comes to your address anywhere in {A}, and the fare to {B} is the same from
+          every part of it.
+        </p>
+      ) : places.length > 0 ? (
         <>
           <p className="mt-4 max-w-measure text-pretty text-body text-hmc-secondary">
             The driver comes to the address you give, anywhere in {A}, and the fare to {B} is the
@@ -64,7 +90,7 @@ export function PickupAreas({
           for a station or airport pickup, add the train or flight number.
         </p>
       ) : null}
-      {collected.length > 0 ? (
+      {collected.length > 0 && !aboutHref ? (
         <>
           <h3 className="mt-8 font-display text-h3">Where people are usually collected in {A}</h3>
           <ul className="mt-4 grid max-w-measure gap-2 text-body text-hmc-secondary sm:grid-cols-2">

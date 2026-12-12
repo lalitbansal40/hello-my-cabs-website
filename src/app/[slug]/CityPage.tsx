@@ -346,7 +346,8 @@ export async function CityPage({ city }: { city: string }) {
             cities PICKUPS), and what to send with the booking. */}
         {pickup ? (
           <section className="reveal section-gap">
-            <h2 className="font-display text-balance text-h2">
+            {/* id: the route pages out of this city link here for the full pickup note (12 Dec 2026, C6). */}
+            <h2 id="pickup" className="font-display text-balance text-h2">
               {airport ? `Pickup at ${A}` : `Pickup in ${A}`}
             </h2>
             <p className="mt-5 max-w-measure text-pretty text-body text-hmc-secondary">{pickup.about}</p>
@@ -494,7 +495,8 @@ export async function CityPage({ city }: { city: string }) {
 
         <section className="reveal section-gap">
           {/* "hourly", "full day", "private", "rental" — the owner's keyword file (27 Nov 2026). */}
-          <h2 className="font-display text-balance text-h2">
+          {/* id: the route pages into this city link here for hourly hire (12 Dec 2026, C6). */}
+          <h2 id="hourly" className="font-display text-balance text-h2">
             {airport ? `By the hour from ${A}` : `Hourly and full-day taxi in ${A}`}
           </h2>
           <p className="mt-4 max-w-lg text-pretty text-body text-hmc-secondary">

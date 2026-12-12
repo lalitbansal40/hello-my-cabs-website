@@ -21,7 +21,7 @@ export function RouteInsights({
   labels?: Record<string, string>;
 }) {
   if (!insights) return null;
-  const { demand, vehicleMix, fareRange, timeOfDay, weekendShare, distance, topDrops } = insights;
+  const { demand, vehicleMix, fareRange, timeOfDay, distance, topDrops } = insights;
   const lines: Array<{ label: string; value: string }> = [];
   if (demand != null) {
     lines.push({
@@ -62,9 +62,12 @@ export function RouteInsights({
       });
     }
   }
-  if (weekendShare != null) {
-    lines.push({ label: 'On weekends', value: `${weekendShare}% of trips` });
-  }
+  // The weekend share is NOT shown (12 Dec 2026, PLAN_GSC_FIX_12DEC C4): it printed 0–6% on
+  // routes with up to 294 trips, when weekends are 2 of 7 days (28%) — implausible, and it read
+  // as broken data ("On weekends 0% of trips" on Delhi→Chandigarh, 262 trips). Put it back
+  // only after the backend check B1 (services/routeInsights.ts: are pickupAt / scheduledAt
+  // stored shifted or day-only?) shows numbers that make sense. `weekendShare` stays in the
+  // API shape.
   if (topDrops && topDrops.length) {
     lines.push({ label: 'Where trips from here go most', value: topDrops.join(', ') });
   }

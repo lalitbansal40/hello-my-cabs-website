@@ -43,7 +43,10 @@ export async function generateMetadata(): Promise<Metadata> {
       ...[
         from ? `Jaipur Airport taxi from ₹${from} to the city, parking & GST included.` : 'Jaipur Airport taxi to the city at a fixed fare.',
         t ? `${t.freeWaitMinutes} min free waiting after landing.` : '',
-        'Outstation from the airport at Jaipur fares. Call 24×7.',
+        // 12 Dec 2026 (PLAN_GSC_FIX_12DEC C5): the old sentence left the description at 101
+        // characters (seo:check #2 wants 120–155). Same fact — outstation from the terminal,
+        // 24×7 — said in full; nothing new is claimed.
+        'Outstation cabs from the terminal too, 24×7.',
       ].filter(Boolean),
     ),
     alternates: { canonical: PATH, ...hreflangFor(PATH, true) },

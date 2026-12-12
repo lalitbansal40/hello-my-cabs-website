@@ -257,17 +257,18 @@ export function JourneyContext({
       <h2 className="font-display text-balance text-h2">
         {A} to {B}, in context
       </h2>
-      <p className="mt-5 max-w-measure text-pretty text-body text-hmc-secondary">
-        {km && ordinal
-          ? `Of the ${ranked.length} routes we price out of ${A}, this is the ${ordinal} at ${km} km. `
-          : km
-            ? `This run is ${km} km. `
+      {/* 12 Dec 2026 (PLAN_GSC_FIX_12DEC C6b): the ranking and the state only — the facts of
+          this pair. The sentence after them ("other routes run into B too — useful if you are
+          coming back a different way…") was the same on every route page. */}
+      {(km && ordinal) || dropState ? (
+        <p className="mt-5 max-w-measure text-pretty text-body text-hmc-secondary">
+          {km && ordinal
+            ? `Of the ${ranked.length} routes we price out of ${A}, this is the ${ordinal} at ${km} km.`
             : ''}
-        {dropState ? `${B} is in ${dropState}, ` : ''}
-        {intoThere.length > 0
-          ? `and other routes run into ${B} too — useful if you are coming back a different way (all of them are on the routes page).`
-          : `and the drop is at the address you give rather than at a stand.`}
-      </p>
+          {km && ordinal && dropState ? ' ' : ''}
+          {dropState ? `${B} is in ${dropState}.` : ''}
+        </p>
+      ) : null}
 
       {intoThere.length > 0 ? (
         <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -323,15 +324,16 @@ export function AtTheOtherEnd({
         {packageFrom && includedHours && includedKm ? (
           <div className="rounded-2xl border border-hmc-line bg-hmc-card px-5 py-5">
             <p className="text-label font-bold uppercase text-hmc-label">Keep the car</p>
+            {/* One sentence (12 Dec 2026, PLAN_GSC_FIX_12DEC C6c): the full hourly text lives on
+                the city page's #hourly section, linked below — here it was the same paragraph on
+                every route page. */}
             <p className="mt-2 max-w-measure text-pretty text-body text-hmc-secondary">
-              If you need a car in {B} itself rather than another intercity run, it is hired by the
-              hour — {includedHours} hours and {includedKm} km from {rupees(packageFrom)}, with the
-              driver. Useful for a day of errands, a wedding, or seeing the place without working
-              out a route.
+              A car in {B} by the hour: {includedHours} hours and {includedKm} km from{' '}
+              {rupees(packageFrom)}, with the driver.
             </p>
             {cityHref ? (
               <Link
-                href={cityHref}
+                href={`${cityHref}#hourly`}
                 className="mt-4 inline-flex min-h-11 items-center gap-2 text-body font-bold text-hmc-heading hover:text-hmc-link"
               >
                 Hourly hire in {B}

@@ -156,6 +156,9 @@ export async function RoutePage({ pickup, drop }: { pickup: string; drop: string
     A,
     B,
     km,
+    // The drive time the hero, the description and the map caption print — the FAQ (and its
+    // FAQPage schema) says the same, not a second estimate (12 Dec 2026, PLAN_GSC_FIX_12DEC C3).
+    drive: drive || undefined,
     oneway,
     roundtrip,
     vehicles: [...vehicles.intercity, ...vehicles.roundTripOnly],
@@ -227,12 +230,17 @@ export async function RoutePage({ pickup, drop }: { pickup: string; drop: string
   // Only cities with three routes or more have a page — Jodhpur, with one, is not linked.
   const withPages = citiesWithPages(all.routes);
   const pickupHasPage = withPages.has(pickup);
-  // The variant pages (lib/route-variants.ts) that start where this route starts — this
-  // route's own first. Each is linked from every route out of its city, so none is an
-  // orphan reachable only from its own route page.
+  const sharedPickupNote = Boolean(
+    pickupHasPage && leaving?.about && !content.pickupAreas && !content.pickupPlaces,
+  );
+  // This route's own variant pages (lib/route-variants.ts) — its round trip, its cars — and
+  // nothing else. Until 12 Dec 2026 every variant out of the pickup city was listed here, so a
+  // Wave 1 page such as Jaipur→Kota linked "Jaipur to Agra by Innova Crysta", "Jaipur to Ajmer
+  // round trip" and more, all `noindex` — 11 of the 27 non-Wave-1 "Discovered" URLs in Search
+  // Console were these (PLAN_GSC_FIX_12DEC C7). A cross-route variant is still linked from its
+  // own route page and from /routes, so none becomes an orphan.
   const variantLinks = (await publishedVariants(all.routes).catch(() => []))
-    .filter((v) => v.pickup === pickup)
-    .sort((a, b) => Number(b.drop === drop) - Number(a.drop === drop))
+    .filter((v) => v.pickup === pickup && v.drop === drop)
     .map((v) => ({
       href: v.path,
       label: `${cityTitle(v.pickup)} to ${cityTitle(v.drop)} ${
@@ -500,7 +508,12 @@ export async function RoutePage({ pickup, drop }: { pickup: string; drop: string
             places={content.pickupPlaces}
             // Said once: the "Delhi, Delhi Airport or Noida?" block below lists them with fares.
             ownRoutes={choice && listedRow?.fromRupees ? [] : ownRoutes}
-            about={leaving?.about}
+            // 12 Dec 2026 (PLAN_GSC_FIX_12DEC C6a): the city's shared pickup note is the same on
+            // every route out of the city, so — where the city has a page — the route page shows
+            // its first sentence and links the whole note (the city page's #pickup), as L13 did
+            // for the arrival note. A route with its own written pickup text keeps the full note.
+            about={sharedPickupNote ? firstSentence(leaving!.about) : leaving?.about}
+            aboutHref={sharedPickupNote ? `${cityPath(pickup)}#pickup` : undefined}
             points={leaving?.points}
           />
         ) : null}
