@@ -1,7 +1,8 @@
 # Daily rebuild + price check (12 Dec 2026, docs/seo/PLAN_GSC_FIX_12DEC.md C1).
 #
 # Why: on Amplify the `revalidate` of the pages does not refresh prices — on 12 Dec 2026 the
-# live site still showed the 28 Nov fares, 4 days after the backend changed them on 8 Dec. A
+# live site still showed the pre-8 Dec fares of the 28 Nov deploy, 4 days after the backend
+# changed them on 8 Dec. A
 # build is what brings new fares to the site (amplify.yml clears the fetch cache first), so:
 #   03:00 IST  `rebuild` — POST to the Amplify incoming webhook (secret AMPLIFY_WEBHOOK_URL);
 #   04:00 IST  `prices`  — scripts/seo/price-drift.mjs: the live title / H1 / JSON-LD prices

@@ -32,8 +32,7 @@ import { indexable } from '@/lib/held-routes';
  * The day a page's own text was last really revised (27 Nov 2026) — written here by hand,
  * never a build or render date. 27 Nov 2026: the Wave 1 pages got the owner's keyword words
  * (docs/seo/LEDGER_KEYWORD_FILES_27NOV.md K8–K18) and the About page its office section.
- * Add or move a date only when that page's text changes; a route keeps its insights date
- * when that is newer.
+ * Add or move a date only when that page's text changes.
  */
 const TEXT_REVISED = new Date('2026-11-27');
 const TEXT_REVISED_PATHS = new Set(['/', '/about', '/jaipur-airport-taxi']);
@@ -141,16 +140,13 @@ export async function sitemapEntries(): Promise<
   ];
 
   const [{ routes }, veh] = await Promise.all([api.listedRoutes(), api.vehicles()]);
-  // A route page that shows our own trip figures changes when they do: its lastmod is the
-  // date of those figures (route-insights asOf, 20 Nov 2026). Others carry no date — no build
-  // or render dates, the rule since 13 Nov.
-  const insightsDate = new Map<string, Date>();
-  await Promise.all(
-    indexable(routes).map(async (r) => {
-      const i = await api.routeInsights(r.pickup, r.drop);
-      if (i && i.demand != null) insightsDate.set(`${r.pickup}>${r.drop}`, new Date(i.asOf));
-    }),
-  );
+  // 12 Dec 2026 (QA): a route's lastmod is no longer the route-insights `asOf`. That is the
+  // backend's computation time (e.g. 2026-12-12T18:14:19Z), and the figures are a rolling
+  // 90-day window that moves a little every day — with the nightly rebuild
+  // (.github/workflows/rebuild-daily.yml) every Wave 1 route would have carried a new lastmod
+  // each morning with no revision behind it, which is the deploy-date lastmod this file rules
+  // out. A route page carries only the hand-written dates below (TEXT_REVISED, FARES_REVISED):
+  // they move when its text or its shown prices really change.
   // A route's round trip and its by-car pages (lib/route-variants.ts) — the same list the
   // pages are built from.
   const variants = await publishedVariants(routes);
@@ -201,11 +197,8 @@ export async function sitemapEntries(): Promise<
         // existed: ninety entries, every one a 404.
         url: `${env.siteUrl}${routePath(r.pickup, r.drop)}`,
         // Every Wave 1 route's text changed on 27 Nov 2026 (door to door, family, FAQ); the
-        // insights date wins when it is newer.
-        lastModified: withFares(
-          routePath(r.pickup, r.drop),
-          newer(insightsDate.get(`${r.pickup}>${r.drop}`), TEXT_REVISED),
-        ),
+        // repriced ones carry FARES_REVISED. Never the insights `asOf` (see above).
+        lastModified: withFares(routePath(r.pickup, r.drop), TEXT_REVISED),
         changeFrequency: 'weekly' as const,
         priority: 0.8,
         // The route's map (app/[slug]/map.svg) — the page's picture, for image search.

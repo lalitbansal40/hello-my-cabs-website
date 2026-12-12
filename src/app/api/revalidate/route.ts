@@ -17,8 +17,9 @@ import { CACHE_TAG } from '@/lib/api';
  * which is the danger, because a deploy script calling it would appear to succeed.
  *
  * The 24-hour `revalidate` on each page does not refresh prices there either: on 12 Dec 2026
- * the live pages still served the 28 Nov deploy's HTML, 4 days after the 8 Dec fare change,
- * and only pages first rendered after 8 Dec were right (docs/seo/PLAN_GSC_FIX_12DEC.md F2).
+ * the live pages still served the pre-8 Dec fares of the 28 Nov deploy, 4 days after the 8 Dec
+ * fare change, and only pages first rendered after 8 Dec were right
+ * (docs/seo/PLAN_GSC_FIX_12DEC.md F2).
  * A backend price change reaches the site with a BUILD — the daily rebuild
  * (.github/workflows/rebuild-daily.yml → Amplify incoming webhook, 03:00 IST, or "Run
  * workflow" by hand), checked by scripts/seo/price-drift.mjs.

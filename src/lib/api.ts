@@ -11,7 +11,7 @@ import { listed } from './held-routes';
  * Responses are cached for a day (`next.revalidate`), so a crawl does not reach Mongo.
  *
  * ⚠️ That day is NOT how new fares reach the live site. On Amplify the cached HTML is not
- * re-rendered: on 12 Dec 2026 the pages still served the 28 Nov deploy's prices, 4 days after
+ * re-rendered: on 12 Dec 2026 the pages still served the pre-8 Dec fares of the 28 Nov deploy, 4 days after
  * the 8 Dec fare change (Jaipur→Delhi ₹2,800 live, ₹3,200 in the API), while pages first
  * rendered after 8 Dec were right (docs/seo/PLAN_GSC_FIX_12DEC.md F2). New fares go live with a
  * BUILD — the daily rebuild (.github/workflows/rebuild-daily.yml, 03:00 IST) with the fetch

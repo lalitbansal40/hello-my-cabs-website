@@ -13,8 +13,8 @@
 # ⚠️ Two things this codebase has do NOT work on Amplify, whatever the version:
 #   · On-demand ISR — POST /api/revalidate returns ok and purges nothing.
 #   · Time-based ISR does NOT refresh prices either, whatever `revalidate = 86400` says. On
-#     12 Dec 2026 the live pages still served the HTML of the 28 Nov deploy — 4 days after the
-#     backend fares changed on 8 Dec (Jaipur→Delhi ₹2,800 live vs ₹3,200 in the API; Khatu
+#     12 Dec 2026 the live pages still served the pre-8 Dec fares of the 28 Nov deploy — 4 days
+#     after the backend fares changed on 8 Dec (Jaipur→Delhi ₹2,800 live vs ₹3,200 in the API; Khatu
 #     ₹1,099 vs ₹2,200), `x-nextjs-cache: HIT`; only pages first rendered after 8 Dec were
 #     right (docs/seo/PLAN_GSC_FIX_12DEC.md F2). What brings new fares to the site is a BUILD:
 #     the daily rebuild (.github/workflows/rebuild-daily.yml → Amplify incoming webhook, 03:00

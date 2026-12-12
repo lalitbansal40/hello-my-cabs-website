@@ -642,8 +642,9 @@ const landing = pages.filter((p) => isLanding(p.path));
 // 14 ── Prices = the API's
 {
   /**
-   * 12 Dec 2026 (PLAN_GSC_FIX_12DEC C9): the live pages had shown 27 Nov fares for 4 days in
-   * the title, H1, description and Product JSON-LD. Every priced page in the sitemap against
+   * 12 Dec 2026 (PLAN_GSC_FIX_12DEC C9): the live pages had shown the pre-8 Dec fares of the
+   * 28 Nov deploy for 4 days in the title, H1, description and Product JSON-LD. Every priced
+   * page in the sitemap against
    * /public/fares/all, /public/routes and the airport transfer — the comparison of
    * scripts/seo/price-drift.mjs (npm run seo:prices), which also covers the noindex routes.
    */

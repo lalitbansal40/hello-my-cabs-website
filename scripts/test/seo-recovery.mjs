@@ -123,7 +123,7 @@ try {
       assert.deepEqual(dated.sort(), listed.sort(), 'FARES_REVISED on exactly the repriced pages');
       for (const page of pages) {
         if (page.lastModified && !new URL(page.url).pathname.startsWith('/guides/') && !repriced.has(pathOf(page.url)))
-          assert.ok(written.has(new Date(page.lastModified).toISOString().slice(0, 10)) || /T10:00:00/.test(new Date(page.lastModified).toISOString()), `${page.url} ${page.lastModified}`);
+          assert.ok(written.has(new Date(page.lastModified).toISOString().slice(0, 10)), `${page.url} ${page.lastModified}`);
         // (Route pages with our own trip figures are dated too — see 'sitemap-insights-date'.)
         assert.ok(page.url.startsWith('https://www.hellomycabs.com'));
         assert.ok(!page.url.includes('DELHI') && !page.url.includes('/booking'));
@@ -135,22 +135,31 @@ try {
   );
   await test(
     'sitemap-insights-date',
-    'a route page showing our trip figures carries their date as lastmod; one without carries none (20 Nov 2026)',
+    'a route lastmod never follows the route-insights asOf: two nightly builds with new figures give the same written dates (12 Dec 2026)',
     async () => {
-      globalThis.__hmcInsights = {
-        'JAIPUR>DELHI': { demand: 179, asOf: '2026-11-20T10:00:00.000Z' },
-        'JAIPUR>AGRA': { demand: null, asOf: '2026-11-20T10:00:00.000Z' },
+      // What the live API sends: the backend's computation time, a new one every night, and
+      // figures of a rolling 90-day window.
+      const night = (asOf, demand) => ({
+        'JAIPUR>DELHI': { demand, asOf, windowDays: 90 },
+        'JAIPUR>AGRA': { demand: 41, asOf, windowDays: 90 },
+      });
+      const lastmods = async (insights) => {
+        globalThis.__hmcInsights = insights;
+        try {
+          const pages = await sitemap();
+          const of = (path) => new Date(pages.find((p) => p.url.endsWith(path)).lastModified).toISOString();
+          return { jd: of('/jaipur-to-delhi-cab'), ja: of('/jaipur-to-agra-cab') };
+        } finally {
+          delete globalThis.__hmcInsights;
+        }
       };
-      try {
-        const pages = await sitemap();
-        const jd = pages.find((p) => p.url.endsWith('/jaipur-to-delhi-cab'));
-        // 27 Nov 2026: the newer of the figures' date and the page's TEXT_REVISED date —
-        // and since 12 Dec 2026 FARES_REVISED for a repriced page (Jaipur→Delhi, C2).
-        assert.equal(new Date(jd.lastModified).toISOString().slice(0, 10), '2026-12-12');
-        assert.equal(new Date(pages.find((p) => p.url.endsWith('/jaipur-to-agra-cab')).lastModified).toISOString().slice(0, 10), '2026-11-27');
-      } finally {
-        delete globalThis.__hmcInsights;
-      }
+      const first = await lastmods(night('2026-12-12T18:14:19.512Z', 202));
+      const next = await lastmods(night('2026-12-13T18:09:57.031Z', 205));
+      assert.deepEqual(next, first, 'a nightly rebuild with new insights moves no lastmod');
+      // Jaipur→Delhi was repriced on 12 Dec (FARES_REVISED); Jaipur→Agra keeps TEXT_REVISED.
+      assert.equal(first.jd, '2026-12-12T00:00:00.000Z');
+      assert.equal(first.ja, '2026-11-27T00:00:00.000Z');
+      for (const d of [first.jd, first.ja]) assert.ok(!/T18:/.test(d), `lastmod ${d} is a computation time`);
     },
   );
   await test(
@@ -431,12 +440,12 @@ try {
       assert.equal(seen.get('https://www.hellomycabs.com/cab-service-in-jaipur'), 'cities');
       assert.equal(seen.get('https://www.hellomycabs.com/dzire-taxi'), 'vehicles');
       // No group invents a date: guides carry their own, the rest only the written TEXT_REVISED
-      // date (or a route's newer figures date, or FARES_REVISED on a repriced page, 12 Dec
-      // 2026) — never the build time.
+      // date or FARES_REVISED on a repriced page (12 Dec 2026) — never the build time, and
+      // never the route-insights computation time.
       const fares = (page) => new Date(page.lastModified).toISOString() === '2026-12-12T00:00:00.000Z';
       for (const id of ids) {
         for (const page of await groupSitemap({ id: Promise.resolve(id) })) {
-          if (id !== 'guides' && page.lastModified) assert.ok(new Date(page.lastModified) <= new Date('2026-11-27T23:59:59Z') || fares(page) || /T10:00:00/.test(new Date(page.lastModified).toISOString()), page.url);
+          if (id !== 'guides' && page.lastModified) assert.ok(new Date(page.lastModified) <= new Date('2026-11-27T23:59:59Z') || fares(page), page.url);
         }
       }
     },

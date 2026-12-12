@@ -7,8 +7,8 @@
  *   node scripts/seo/price-drift.mjs http://localhost:3100
  *   node scripts/seo/price-drift.mjs <host> --api https://api.hellomycabs.com/api/v1 --json out.json
  *
- * Why: on 12 Dec 2026 the live pages still showed the 27 Nov fares in the <title>, the H1, the
- * description and the Product/Offer JSON-LD — 4 days after the backend fares changed on 8 Dec
+ * Why: on 12 Dec 2026 the live pages still showed the pre-8 Dec fares of the 28 Nov deploy in the
+ * <title>, the H1, the description and the Product/Offer JSON-LD — 4 days after the backend fares changed on 8 Dec
  * (Jaipur→Delhi ₹2,800 live, ₹3,200 in the API; Khatu ₹1,099 vs ₹2,200). A searcher quoted one
  * price and charged another, and markup that disagrees with the price charged.
  *
