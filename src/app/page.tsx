@@ -16,6 +16,8 @@ import { RouteCards } from '@/components/site/RouteCards';
 import { busiestFirst } from '@/lib/route-tiers';
 import { citiesWithPages } from '@/lib/city-pages';
 import { tier1Links } from '@/lib/tier1';
+import { isIndexableGuide, isIndexableRoute, isIndexableVariantPath } from '@/lib/indexing-tiers';
+import { GUIDES, guidePath } from '@/content/guides';
 import { GoogleRating } from '@/components/site/GoogleRating';
 import { FleetRail } from '@/components/site/FleetRail';
 import { Faq } from '@/components/site/Faq';
@@ -98,6 +100,20 @@ export default async function Home() {
     cityPages: citiesWithPages(routes.routes),
     vehicles: new Set([...vehicles.intercity, ...vehicles.roundTripOnly].map((v) => v.key)),
   });
+
+  // The Wave 1 guides and round trip (lib/indexing-tiers.ts), linked from the body as well
+  // as the footer — read for the trip, so they sit beside the routes they are about.
+  const roadReads = [
+    ...(isIndexableVariantPath('/jaipur-to-delhi-round-trip-cab') &&
+    routes.routes.some((r) => r.pickup === 'JAIPUR' && r.drop === 'DELHI')
+      ? [{ href: '/jaipur-to-delhi-round-trip-cab', label: 'Jaipur to Delhi round trip cab' }]
+      : []),
+    ...GUIDES.filter((g) => isIndexableGuide(g.slug)).map((g) => ({
+      href: guidePath(g.slug),
+      // "Jaipur to Delhi by Road: Distance, Route & Taxi Fare" → "Jaipur to Delhi by road"
+      label: g.title.split(/[:?]/)[0].replace(/ by Road$/, ' by road'),
+    })),
+  ];
 
   return (
     <>
@@ -223,7 +239,17 @@ export default async function Home() {
               {/* The twelve busiest, not the catalogue's first six (all from Jaipur): the
                   pages people search for, linked by their own names from the page with the
                   most authority. */}
-              <RouteCards routes={busiestFirst(routes.routes).slice(0, 12)} />
+              {/* 18 Dec 2026 (PLAN_INDEXING_18DEC.md): the routes we ask Google to index come
+                  first, busiest first among them — the home page is the one page Google
+                  crawls, and six of these twelve cards pointed at `noindex` routes. Those
+                  stay one click away on /routes and on their city pages. */}
+              <RouteCards
+                routes={busiestFirst(routes.routes)
+                  .map((r, i) => ({ r, i, w: isIndexableRoute(r.pickup, r.drop) ? 0 : 1 }))
+                  .sort((x, y) => x.w - y.w || x.i - y.i)
+                  .map(({ r }) => r)
+                  .slice(0, 12)}
+              />
               <Link
                 href="/routes"
                 className="group mt-10 inline-flex items-center gap-2.5 rounded-full border border-hmc-line px-7 py-3.5 text-small font-bold transition-colors hover:border-hmc-control hover:bg-hmc-soft"
@@ -233,12 +259,15 @@ export default async function Home() {
               </Link>
               {/* What people search for most (Search Console, 13 Nov 2026), as plain links:
                   the cities and routes a search lands on, not just the busiest twelve. */}
-              <nav aria-label="Searched most" className="mt-12 grid gap-8 sm:grid-cols-3">
+              <nav aria-label="Searched most" className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
                 {(
                   [
                     ['Cities', searched.cities],
                     ['Routes', searched.routes],
                     ['Cars', searched.vehicles],
+                    // 18 Dec 2026: the road guides and the Jaipur–Delhi round trip were linked
+                    // only from the footer here; in Search Console they have never been crawled.
+                    ['Before you go', roadReads],
                   ] as const
                 )
                   .filter(([, links]) => links.length > 0)

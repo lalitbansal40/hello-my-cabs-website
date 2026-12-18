@@ -115,14 +115,29 @@ try {
       const repriced = new Set(['/', '/routes', '/jaipur-to-delhi-cab', '/jaipur-to-delhi-round-trip-cab',
         '/jaipur-to-khatu-shyam-ji-cab', '/khatu-shyam-ji-to-jaipur-cab', '/kota-to-delhi-cab',
         '/cab-service-in-jaipur', '/cab-service-in-khatu-shyam-ji', '/cab-service-in-kota']);
+      // 18 Dec 2026 (PLAN_INDEXING_18DEC.md): TEXT_REVISED_18DEC, on exactly the pages whose text
+      // changed that day — a later date than FARES_REVISED, so it wins on the pages in both lists.
+      const TEXT_18DEC = '2026-12-18';
+      const revised18 = new Set(['/', '/jaipur-to-kota-cab', '/kota-to-jaipur-cab', '/kota-to-delhi-cab',
+        '/delhi-to-kota-cab', '/jaipur-to-delhi-airport-cab', '/delhi-airport-to-jaipur-cab', '/jaipur-to-agra-cab',
+        '/delhi-to-agra-cab', '/delhi-to-chandigarh-cab', '/delhi-to-haridwar-cab', '/jaipur-to-sikar-cab',
+        '/sikar-to-jaipur-cab', '/jaipur-to-khatu-shyam-ji-cab', '/khatu-shyam-ji-to-jaipur-cab',
+        '/cab-service-in-jaipur', '/cab-service-in-delhi', '/cab-service-in-chandigarh', '/cab-service-in-kota',
+        '/cab-service-in-agra', '/cab-service-in-sikar', '/cab-service-in-khatu-shyam-ji']);
       const pathOf = (url) => new URL(url).pathname.replace(/\/$/, '') || '/';
-      const dated = pages.filter((p) => p.lastModified && new Date(p.lastModified).toISOString().slice(0, 10) === FARES).map((p) => pathOf(p.url));
+      const day = (p) => p.lastModified && new Date(p.lastModified).toISOString().slice(0, 10);
+      const dated = pages.filter((p) => day(p) === FARES).map((p) => pathOf(p.url));
       // (The fixture catalogue has only some of them; every one it has must carry the date.)
-      const listed = pages.map((p) => pathOf(p.url)).filter((x) => repriced.has(x));
-      assert.ok(listed.length >= 4, 'the fixture lists repriced pages');
-      assert.deepEqual(dated.sort(), listed.sort(), 'FARES_REVISED on exactly the repriced pages');
+      const listed = pages.map((p) => pathOf(p.url)).filter((x) => repriced.has(x) && !revised18.has(x));
+      assert.ok(listed.length >= 2, 'the fixture lists repriced pages');
+      assert.deepEqual(dated.sort(), listed.sort(), 'FARES_REVISED on exactly the repriced pages not revised on 18 Dec');
+      const dated18 = pages.filter((p) => day(p) === TEXT_18DEC).map((p) => pathOf(p.url));
+      const listed18 = pages.map((p) => pathOf(p.url)).filter((x) => revised18.has(x));
+      assert.ok(listed18.length >= 4, 'the fixture lists 18 Dec pages');
+      assert.deepEqual(dated18.sort(), listed18.sort(), 'TEXT_REVISED_18DEC on exactly the pages revised on 18 Dec');
       for (const page of pages) {
-        if (page.lastModified && !new URL(page.url).pathname.startsWith('/guides/') && !repriced.has(pathOf(page.url)))
+        const at = pathOf(page.url);
+        if (page.lastModified && !new URL(page.url).pathname.startsWith('/guides/') && !repriced.has(at) && !revised18.has(at))
           assert.ok(written.has(new Date(page.lastModified).toISOString().slice(0, 10)), `${page.url} ${page.lastModified}`);
         // (Route pages with our own trip figures are dated too — see 'sitemap-insights-date'.)
         assert.ok(page.url.startsWith('https://www.hellomycabs.com'));
@@ -156,9 +171,10 @@ try {
       const first = await lastmods(night('2026-12-12T18:14:19.512Z', 202));
       const next = await lastmods(night('2026-12-13T18:09:57.031Z', 205));
       assert.deepEqual(next, first, 'a nightly rebuild with new insights moves no lastmod');
-      // Jaipur→Delhi was repriced on 12 Dec (FARES_REVISED); Jaipur→Agra keeps TEXT_REVISED.
+      // Jaipur→Delhi was repriced on 12 Dec (FARES_REVISED); Jaipur→Agra's FAQ text changed on
+      // 18 Dec (TEXT_REVISED_18DEC, PLAN_INDEXING_18DEC.md).
       assert.equal(first.jd, '2026-12-12T00:00:00.000Z');
-      assert.equal(first.ja, '2026-11-27T00:00:00.000Z');
+      assert.equal(first.ja, '2026-12-18T00:00:00.000Z');
       for (const d of [first.jd, first.ja]) assert.ok(!/T18:/.test(d), `lastmod ${d} is a computation time`);
     },
   );
@@ -442,7 +458,8 @@ try {
       // No group invents a date: guides carry their own, the rest only the written TEXT_REVISED
       // date or FARES_REVISED on a repriced page (12 Dec 2026) — never the build time, and
       // never the route-insights computation time.
-      const fares = (page) => new Date(page.lastModified).toISOString() === '2026-12-12T00:00:00.000Z';
+      // 18 Dec 2026: or TEXT_REVISED_18DEC on a page whose text changed that day (PLAN_INDEXING_18DEC.md).
+      const fares = (page) => ['2026-12-12T00:00:00.000Z', '2026-12-18T00:00:00.000Z'].includes(new Date(page.lastModified).toISOString());
       for (const id of ids) {
         for (const page of await groupSitemap({ id: Promise.resolve(id) })) {
           if (id !== 'guides' && page.lastModified) assert.ok(new Date(page.lastModified) <= new Date('2026-11-27T23:59:59Z') || fares(page), page.url);

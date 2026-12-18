@@ -61,17 +61,15 @@ export async function CityPage({ city }: { city: string }) {
   const allVehicles = [...vehicles.intercity, ...vehicles.roundTripOnly];
   const note = cityNote(city);
 
-  // One real fare out of this city, for two figures the city page otherwise cannot know:
-  // the night allowance, and what each vehicle costs on the cheapest run from here.
+  // One real fare out of this city, for what each vehicle costs on the cheapest run from here.
+  // (Its round trip was fetched for the night allowance in the FAQ until 18 Dec 2026; that
+  // question is gone — the rule is the same everywhere and lives on /fares-explained#night.)
   const cheapestRoute = [...fromHere]
     .filter((r) => typeof r.fromRupees === 'number')
     .sort((x, y) => (x.fromRupees ?? 0) - (y.fromRupees ?? 0))[0];
-  const [sampleOneway, sampleRound] = cheapestRoute
-    ? await Promise.all([
-        api.onewayFare(cheapestRoute.pickup, cheapestRoute.drop).catch(() => null),
-        api.roundtripFare(cheapestRoute.pickup, cheapestRoute.drop).catch(() => null),
-      ])
-    : [null, null];
+  const sampleOneway = cheapestRoute
+    ? await api.onewayFare(cheapestRoute.pickup, cheapestRoute.drop).catch(() => null)
+    : null;
 
   const faq = buildCityFaq({
     label: A,
@@ -79,8 +77,6 @@ export async function CityPage({ city }: { city: string }) {
     fromHere,
     toHere,
     packages,
-    vehicles: allVehicles,
-    nightCharge: sampleRound?.nightCharge,
     stateOf: (key) => cities.find((c) => c.name === key)?.state,
     airport,
     // What people type about taxis in this city (scripts/seo/queries.mjs) — a question is
@@ -658,6 +654,31 @@ export async function CityPage({ city }: { city: string }) {
             {airport ? `${A} taxi, answered` : `Booking in ${A}, answered`}
           </h2>
           <Faq items={faq} />
+          {/* The rules that are the same in every city, in one place (18 Dec 2026) — as the
+              route pages link them (20 Nov 2026). */}
+          <p className="mt-6 text-small text-hmc-secondary">
+            The advance, cancelling, the night charge, toll and parking and when to book are the
+            same in every city:{' '}
+            {(
+              [
+                ['advance', 'advance'],
+                ['cancelling', 'cancelling'],
+                ['night', 'night charge'],
+                ['tolls', 'toll and parking'],
+                ['booking', 'when to book'],
+              ] as const
+            ).map(([id, label], i, all) => (
+              <span key={id}>
+                <Link
+                  href={`/fares-explained#${id}`}
+                  className="font-semibold text-hmc-link underline-offset-2 hover:underline"
+                >
+                  {label}
+                </Link>
+                {i < all.length - 2 ? ', ' : i === all.length - 2 ? ' and ' : '.'}
+              </span>
+            ))}
+          </p>
         </section>
       </main>
 

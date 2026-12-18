@@ -81,9 +81,6 @@ export function buildRouteFaq({
   });
   const withOne = priced.filter((p): p is typeof p & { one: number } => Boolean(p.one));
   const cheapest = withOne.sort((a, b) => a.one - b.one)[0];
-  const biggest = priced
-    .filter((p) => p.seats && (p.one || p.round))
-    .sort((a, b) => (b.seats ?? 0) - (a.seats ?? 0))[0];
 
   // ── What does it cost ──────────────────────────────────────────────────────
   if (cheapest) {
@@ -95,28 +92,14 @@ export function buildRouteFaq({
     });
   }
 
-  const sedan = withOne.find((p) => p.label === 'Dzire') ?? withOne[1];
-  const suv =
-    withOne.find((p) => p.label === 'Innova Crysta') ?? withOne.find((p) => (p.seats ?? 0) >= 6);
-  if (sedan && suv && sedan.label !== suv.label) {
-    out.push({
-      q: `What is the fare for a sedan or an SUV from ${A} to ${B}?`,
-      a: `A ${sedan.label} is ${rupees(sedan.one)} one way and ${
-        suv.label === 'Innova Crysta' ? 'an Innova Crysta' : `a ${suv.label}`
-      } is ${rupees(suv.one)}. The difference is ${rupees(
-        Math.abs(suv.one - sedan.one),
-      )} for the journey.`,
-    });
-  }
-
-  if (km && cheapest) {
-    out.push({
-      q: `What is the per-kilometre rate from ${A} to ${B}?`,
-      a: `The lowest one-way fare works out at about ₹${
-        Math.round((cheapest.one / km) * 10) / 10
-      } a kilometre over ${km} km.`,
-    });
-  }
+  // ── Asked once on the page, not twice (18 Dec 2026, PLAN_INDEXING_18DEC.md) ────
+  // Six built questions used to repeat, in sentence form, a section the same page already
+  // shows: the sedan/SUV fares (the fare table), the per-km rate (the line under it), the
+  // round-trip billing (the paragraph under it), "a tempo traveller one way?" (the table's
+  // "round trip only" rows), "which vehicle for a family" (Which cab for how many people) and
+  // "is a round trip cheaper" (One way, or there and back?). On a route with no written
+  // content that was six of its eight questions — the same sentence shapes on every route
+  // page, each fact said twice on its own page. Each is now said once, where it is shown.
 
   // ── How long ───────────────────────────────────────────────────────────────
   if (km) {
@@ -174,89 +157,6 @@ export function buildRouteFaq({
     out.push({
       q: `When is the best time to leave for ${B}?`,
       a: driver.bestTime,
-    });
-  }
-
-  // ── Which car ──────────────────────────────────────────────────────────────
-  if (biggest?.seats && (biggest.one || biggest.round)) {
-    out.push({
-      q: `Which vehicle should I book from ${A} to ${B} for a family or a group?`,
-      a: `The largest we run on this route is ${
-        /^[aeiou]/i.test(biggest.label) ? 'an' : 'a'
-      } ${biggest.label}, which seats ${biggest.seats}${
-        biggest.one
-          ? ` at ${rupees(biggest.one)} one way`
-          : biggest.round
-            ? ` at ${rupees(biggest.round)} for the round trip`
-            : ''
-      }.${(() => {
-        const six = withOne.filter((p) => (p.seats ?? 0) >= 6).sort((a, b) => a.one - b.one)[0];
-        return six
-          ? ` For six, ${/^[aeiou]/i.test(six.label) ? 'an' : 'a'} ${six.label} is ${rupees(six.one)} one way.`
-          : '';
-      })()}`,
-    });
-  }
-
-  const roundOnlyLabels = vehicles
-    .filter((v) => v.tripTypes.length === 1 && roundtrip?.vehicles.some((x) => x.key === v.key))
-    .map((v) => v.label);
-  if (roundOnlyLabels.length > 0) {
-    out.push({
-      q: `Can I book a tempo traveller one way from ${A} to ${B}?`,
-      a: `No — ${roundOnlyLabels
-        .slice(0, 2)
-        .join(
-          ' and ',
-        )} run on round trips only.${(() => {
-        const tt = vehicles
-          .filter((v) => v.tripTypes.length === 1)
-          .map((v) => ({ v, fare: roundtrip?.vehicles.find((x) => x.key === v.key)?.fare }))
-          .filter((x): x is { v: Vehicle; fare: number } => Boolean(x.fare))
-          .sort((a, b) => a.fare - b.fare)[0];
-        return tt
-          ? ` The ${tt.v.label} is ${rupees(tt.fare)} for the ${A} to ${B} round trip.`
-          : '';
-      })()}`,
-    });
-  }
-
-  // ── One way or round trip ──────────────────────────────────────────────────
-  if (cheapest && roundtrip) {
-    const rt = priced.find((p) => p.label === cheapest.label)?.round;
-    if (rt) {
-      const diff = rt - cheapest.one * 2;
-      out.push({
-        q: `Is a round trip cheaper than two one-way fares from ${A} to ${B}?`,
-        a:
-          diff < 0
-            ? `Yes. In ${
-                cheapest.label === 'Hatchback' ? 'a hatchback' : `a ${cheapest.label}`
-              }, the round trip is ${rupees(rt)} against ${rupees(
-                cheapest.one * 2,
-              )} for two separate one-way fares — ${rupees(
-                Math.abs(diff),
-              )} less, because the return leg is priced as part of one journey.`
-            : diff === 0
-              ? `They come to the same figure on this route: ${rupees(
-                  rt,
-                )} either way in ${cheapest.label}. Book whichever suits your plans.`
-              : `Not on this route. Two one-way fares come to ${rupees(
-                  cheapest.one * 2,
-                )} against ${rupees(
-                  rt,
-                )} for the round trip, because a round trip bills a minimum number of kilometres per day. If you are not coming straight back, book one way.`,
-      });
-    }
-  }
-
-  if (roundtrip?.minKmPerDay) {
-    out.push({
-      q: `How is a round trip to ${B} billed?`,
-      // The rule itself is on /fares-explained#round-trip; the answer is this route's figure.
-      a: roundtrip.billedKm
-        ? `A same-day return to ${B} is billed as ${roundtrip.billedKm} km — the whole journey out and back, with a floor of ${roundtrip.minKmPerDay} km a day.`
-        : `By the kilometre for the whole journey, out and back, with a floor of ${roundtrip.minKmPerDay} km a day.`,
     });
   }
 

@@ -63,6 +63,45 @@ const FARE_REVISED_PATHS = new Set([
 const withFares = (path: string, date?: Date) =>
   FARE_REVISED_PATHS.has(path) ? newer(date, FARES_REVISED) : date;
 
+/**
+ * 18 Dec 2026 (docs/seo/PLAN_INDEXING_18DEC.md): the text of these pages changed — a route's
+ * FAQ no longer repeats the sections of its own page, a city's FAQ no longer carries the four
+ * questions that were word for word the same in every city, and the home page lists the Wave 1
+ * routes and the road guides in its body. Measured against production before the change: Jaipur
+ * ↔ Delhi kept the same eight questions and the airport page's FAQ is its own, so neither is
+ * here. Move the date or the list only when these pages' text changes again.
+ */
+const TEXT_REVISED_18DEC = new Date('2026-12-18');
+const TEXT_REVISED_18DEC_PATHS = new Set([
+  '/',
+  '/jaipur-to-kota-cab',
+  '/kota-to-jaipur-cab',
+  '/kota-to-delhi-cab',
+  '/delhi-to-kota-cab',
+  '/jaipur-to-delhi-airport-cab',
+  '/delhi-airport-to-jaipur-cab',
+  '/jaipur-to-agra-cab',
+  '/delhi-to-agra-cab',
+  '/delhi-to-chandigarh-cab',
+  '/delhi-to-haridwar-cab',
+  '/jaipur-to-sikar-cab',
+  '/sikar-to-jaipur-cab',
+  '/jaipur-to-khatu-shyam-ji-cab',
+  '/khatu-shyam-ji-to-jaipur-cab',
+  '/cab-service-in-jaipur',
+  '/cab-service-in-delhi',
+  '/cab-service-in-chandigarh',
+  '/cab-service-in-kota',
+  '/cab-service-in-agra',
+  '/cab-service-in-sikar',
+  '/cab-service-in-khatu-shyam-ji',
+]);
+/** A page's lastmod: the fare date, then the 18 Dec text date, whichever is later. */
+const revised = (path: string, date?: Date) => {
+  const d = withFares(path, date);
+  return TEXT_REVISED_18DEC_PATHS.has(path) ? newer(d, TEXT_REVISED_18DEC) : d;
+};
+
 /** The sitemap groups (13 Nov 2026) — one file each, so Search Console reports each part's indexing separately. */
 export const SITEMAP_GROUPS = ['core', 'cities', 'routes', 'vehicles', 'guides'] as const;
 export type SitemapGroup = (typeof SITEMAP_GROUPS)[number];
@@ -77,7 +116,7 @@ export async function sitemapEntries(): Promise<
   Array<{ group: SitemapGroup; entry: MetadataRoute.Sitemap[number] }>
 > {
   const staticPages: MetadataRoute.Sitemap = [
-    { url: env.siteUrl, lastModified: withFares('/', TEXT_REVISED), changeFrequency: 'weekly', priority: 1 },
+    { url: env.siteUrl, lastModified: revised('/', TEXT_REVISED), changeFrequency: 'weekly', priority: 1 },
     {
       url: `${env.siteUrl}/routes`,
       lastModified: withFares('/routes'),
@@ -170,7 +209,7 @@ export async function sitemapEntries(): Promise<
       .map((c) => ({
         url: `${env.siteUrl}${cityPath(c)}`,
         // Outstation + hourly sections, 27 Nov 2026; the fares, 12 Dec on the repriced ones.
-        lastModified: withFares(cityPath(c), TEXT_REVISED),
+        lastModified: revised(cityPath(c), TEXT_REVISED),
         changeFrequency: 'weekly' as const,
         priority: 0.7,
         // The city's route map (app/[slug]/map.svg) — its picture, for image search.
@@ -198,7 +237,7 @@ export async function sitemapEntries(): Promise<
         url: `${env.siteUrl}${routePath(r.pickup, r.drop)}`,
         // Every Wave 1 route's text changed on 27 Nov 2026 (door to door, family, FAQ); the
         // repriced ones carry FARES_REVISED. Never the insights `asOf` (see above).
-        lastModified: withFares(routePath(r.pickup, r.drop), TEXT_REVISED),
+        lastModified: revised(routePath(r.pickup, r.drop), TEXT_REVISED),
         changeFrequency: 'weekly' as const,
         priority: 0.8,
         // The route's map (app/[slug]/map.svg) — the page's picture, for image search.

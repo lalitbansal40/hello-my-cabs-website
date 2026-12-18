@@ -1,4 +1,4 @@
-import type { LocalPackage, RouteSummary, Vehicle } from './api';
+import type { LocalPackage, RouteSummary } from './api';
 import { cityTitle } from './slug';
 import { rupees } from './seo';
 
@@ -23,8 +23,6 @@ export function buildCityFaq({
   fromHere,
   toHere,
   packages,
-  vehicles,
-  nightCharge,
   stateOf,
   airport,
   queries = [],
@@ -34,9 +32,6 @@ export function buildCityFaq({
   fromHere: RouteSummary[];
   toHere: RouteSummary[];
   packages: LocalPackage[];
-  vehicles: Vehicle[];
-  /** From a real round-trip fare out of this city; absent if that call failed. */
-  nightCharge?: number;
   /** City key → state name, for "do you go outside the state". */
   stateOf: (key: string) => string | undefined;
   airport: boolean;
@@ -102,7 +97,9 @@ export function buildCityFaq({
   const byPrice = [...packages].sort((x, y) => x.baseFareRupees - y.baseFareRupees);
   const small = byPrice[0];
   const large = byPrice[byPrice.length - 1];
-  if (small) {
+  // A city page shows the packages in its own section ("Hourly and full-day taxi in …"); the
+  // question repeated it word for word (18 Dec 2026). Asked only for an airport now.
+  if (small && airport) {
     const ten = small.examples.find((e) => e.hours === 10)?.fareRupees;
     out.push({
       q: airport
@@ -120,27 +117,6 @@ export function buildCityFaq({
     });
   }
 
-  // ── Which car ──────────────────────────────────────────────────────────────
-  const seated = vehicles.filter((v) => v.seats);
-  if (seated.length > 0) {
-    const bySeats = [...seated].sort((x, y) => (x.seats ?? 0) - (y.seats ?? 0));
-    const smallest = bySeats[0];
-    const biggest = bySeats[bySeats.length - 1];
-    const rented = vehicles.filter((v) => v.tripTypes.length === 1).length;
-    out.push({
-      q: airport ? `Which vehicles can I book at ${A}?` : `Which vehicles can I book in ${A}?`,
-      a: `${vehicles.length} types, from ${
-        /^[aeiou]/i.test(smallest.label) ? 'an' : 'a'
-      } ${smallest.label} for ${smallest.seats} to ${
-        /^[aeiou]/i.test(biggest.label) ? 'an' : 'a'
-      } ${biggest.label} for ${biggest.seats}.${
-        rented > 0
-          ? ` The ${rented} largest run on round trips only — sending one out empty for the return would cost more than the trip is worth to you.`
-          : ''
-      }`,
-    });
-  }
-
   // ── Where to ───────────────────────────────────────────────────────────────
   const states = [
     ...new Set(fromHere.map((r) => stateOf(r.drop)).filter((s): s is string => Boolean(s))),
@@ -150,18 +126,6 @@ export function buildCityFaq({
     out.push({
       q: `Do cabs from ${A} go outside ${state}?`,
       a: `Yes — routes from ${A} run into ${elsewhere.join(', ')}. Crossing a state border adds that state's entry tax, which is paid at the border as it arises rather than being built into the fare.`,
-    });
-  }
-
-  // ── What else ──────────────────────────────────────────────────────────────
-  if (nightCharge) {
-    out.push({
-      q: airport
-        ? 'Is there a night charge on an airport run?'
-        : `Is there a night charge in ${A}?`,
-      a: `A night allowance of ${rupees(
-        nightCharge,
-      )} applies after 10 pm, and it is listed with the fare before you book rather than added at the end.`,
     });
   }
 
@@ -200,19 +164,18 @@ export function buildCityFaq({
   }
 
   // ── Booking ────────────────────────────────────────────────────────────────
-  out.push({
-    q: airport
-      ? `How early should I book an airport taxi?`
-      : `How early should I book a cab in ${A}?`,
-    a: airport
-      ? 'As soon as the flight is booked. For a departure, work back from the check-in time and allow for the queue at the terminal door; for an arrival, book before you fly so the pickup is planned around the landing.'
-      : 'At least two hours before pickup on a normal day. For an early-morning start, book the night before so the driver can plan the run; on a festival weekend, earlier again.',
-  });
-
-  out.push({
-    q: 'Do I have to pay when I book?',
-    a: 'A small advance, online — ₹500, or 20% of the fare above ₹2,500. The rest goes to the driver at the end of the trip, or you can pay the whole fare when you book.',
-  });
+  // 18 Dec 2026 (PLAN_INDEXING_18DEC.md): "Which vehicles can I book", "Is there a night
+  // charge", "How early should I book" and "Do I have to pay when I book?" had the same
+  // answer on every city page — four of a city's twelve questions, word for word the same on
+  // all seven. The rules live once on /fares-explained, linked under the questions (as the
+  // route pages have done since 20 Nov 2026); the fleet is the page's own "The fleet in …"
+  // list. An airport keeps its booking question: its answer is about flights.
+  if (airport) {
+    out.push({
+      q: `How early should I book an airport taxi?`,
+      a: 'As soon as the flight is booked. For a departure, work back from the check-in time and allow for the queue at the terminal door; for an arrival, book before you fly so the pickup is planned around the landing.',
+    });
+  }
 
   return out;
 }

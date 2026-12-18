@@ -69,7 +69,7 @@ await test('sameness guard: Wave 1 route pages — no pair above 0.65, median at
 
 const FAQ_MODULES = { 'lib/route-faq': 'src/lib/route-faq.ts', 'lib/seo': 'src/lib/seo.ts' };
 
-await test('route FAQ: at most 8, written questions first, then by search order; schema = visible', async () => {
+await test('route FAQ: 2 to 8, written questions first, then by search order; schema = visible', async () => {
   const { loadTsx } = await import('./tsx-load.mjs');
   const mods = await loadTsx(FAQ_MODULES);
   const { pickFaq, FAQ_MAX } = await mods.import('lib/route-faq');
@@ -88,7 +88,9 @@ await test('route FAQ: at most 8, written questions first, then by search order;
     if (!h) continue;
     const ld = [...h.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
     const faq = ld.flat().find((x) => x['@type'] === 'FAQPage');
-    assert.ok(faq && faq.mainEntity.length >= 4 && faq.mainEntity.length <= FAQ_MAX, `${p} FAQ count`);
+    // At least 2 (18 Dec 2026, PLAN_INDEXING_18DEC.md): a route with nothing written for it now
+    // asks only what its own sections do not already show — the fare and the drive time.
+    assert.ok(faq && faq.mainEntity.length >= 2 && faq.mainEntity.length <= FAQ_MAX, `${p} FAQ count`);
     for (const q of faq.mainEntity) assert.ok(h.includes(q.name.replace(/&/g, '&amp;').replace(/'/g, '&#x27;')) || h.includes(q.name), `${p}: "${q.name}" not on the page`);
   }
 });
