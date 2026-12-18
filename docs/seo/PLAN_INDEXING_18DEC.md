@@ -61,10 +61,10 @@ Six of its eight FAQ questions repeated a section of the same page (sedan/SUV fa
 | Change | Files | Before → after |
 |---|---|---|
 | Route FAQ asks only what the page's own sections do not show. The 6 duplicating questions are removed. Written, road, drive-time, state-tax, too-far, short-trip and search-driven questions stay. | `src/lib/route-faq.ts` | Jaipur→Kota 8 → 2 questions; Sikar 8 → 4; Kota→Delhi 8 → 4; Jaipur↔Delhi unchanged (8 written/searched) |
-| City FAQ: "Which vehicles", "night charge", "how early to book" and "do I pay when I book" (the same answer in all 7 cities) are removed. "By the hour" now appears only on airport pages (city pages have the hourly section). The rules are linked once to `/fares-explained#…` under the questions, as on the route pages. One unused API call is dropped. | `src/lib/city-faq.ts`, `src/app/[slug]/CityPage.tsx` | Jaipur/Sikar 12 → 7 questions |
-| Home: Wave 1 routes come first among the 12 route cards (before: 6 of the 12 cards were `noindex` routes; `noindex` route links in the home body 9 → 3). A "Before you go" column links the 10 road guides and the Jaipur–Delhi round trip from the body. | `src/app/page.tsx` | Wave 1 URLs linked from the home body: 30 → 41 of 45 (the other 4: about, contact, fares-explained, /guides, in the footer) |
+| City FAQ: "Which vehicles", "night charge", "how early to book" and "do I pay when I book" (the same answer in all 7 cities) are removed. "By the hour" and "local sightseeing" (both repeated the page's own `#hourly` section) now appear only on airport pages, as "by the hour". The rules are linked once to `/fares-explained#…` under the questions, as on the route pages. One unused API call is dropped. | `src/lib/city-faq.ts`, `src/app/[slug]/CityPage.tsx` | Jaipur/Sikar 12 → 6 questions |
+| Home: Wave 1 routes come first among the 12 route cards (before: 6 of the 12 cards were `noindex` routes). `noindex` links in the home body, counted on the built page: 12 → 6 — route links 9 → 3 (Bikaner, Jodhpur and Udaipur remain), plus `/luxury-car`, `/char-dham-yatra` and `/rajasthan-tours`, unchanged. A "Before you go" column links the 10 road guides and the Jaipur–Delhi round trip from the body. | `src/app/page.tsx` | Wave 1 URLs linked from the home body: 30 → 41 of 45 (the other 4: about, contact, fares-explained, /guides, in the footer) |
 | Honest lastmod `2026-12-18` on exactly the 22 pages whose text changed: the home page, 14 routes, 7 cities. This was measured by diffing production HTML against the build. Jaipur↔Delhi and the airport page are not in the list. | `src/lib/sitemap-entries.ts` | — |
-| Checks follow the policy: `seo:check` #5 is now 2–8 questions on a route; the #4 word floors were re-measured with the same rule (median − 10%): A 2700, B 1770, C 1340. Tests updated. | `scripts/audit/seo.mjs`, `scripts/test/*.mjs` | — |
+| `seo:check` #5 is now 2–8 questions on a route. **This is a policy change, not a re-measurement:** the removed questions repeated sections of the same page, so a route with nothing written for it now asks two. The #4 word floors are **unchanged** (A 2680, B 1780, C 1500), so the thin routes stay visible as a known gap (below). Tests updated. | `scripts/audit/seo.mjs`, `scripts/test/*.mjs` | — |
 
 Measured on the local production build against live (`page-quality.mjs`):
 - **masked 5-gram overlap, worst Wave 1 route pair:** 0.632 → **0.585**;
@@ -72,11 +72,27 @@ Measured on the local production build against live (`page-quality.mjs`):
 - **pairs over 0.25:** 79 → 76;
 - **median HTML:** 239 KB → 222 KB.
 
-`seo:check` #3 (bigram Dice): **28 → 18 problem pairs**, worst 75% → 74%.
+`seo:check` #3 (bigram Dice): **28 → 16 problem pairs**, worst different-journey pair 75% → 74%. Not every pair improved: three rose, most likely because the questions that went were the ones with the most route-specific numbers, so what is left on the short routes is a larger share of shared blocks.
+
+| Pair | Before | After |
+|---|---|---|
+| `/jaipur-to-kota-cab` ↔ `/kota-to-jaipur-cab` (reverse pair, limit 85%) | 76% | 81% |
+| `/jaipur-to-kota-cab` ↔ `/delhi-to-kota-cab` | 71% | 74% |
+| `/jaipur-to-delhi-airport-cab` ↔ `/jaipur-to-agra-cab` | 68% | 70% |
+
+`seo:check` #4 under the unchanged floors: **5 tier-C routes are now below 1,500 words** (before: 0):
+
+| Route | Words |
+|---|---|
+| `/jaipur-to-kota-cab` | 1,334 |
+| `/kota-to-jaipur-cab` | 1,349 |
+| `/delhi-to-kota-cab` | 1,435 |
+| `/khatu-shyam-ji-to-jaipur-cab` | 1,495 |
+| `/kota-to-delhi-cab` | 1,499 |
 
 Untouched: the fare logic, titles ("Cab @ ₹X | One Way Taxi"), the Wave gate (`RELEASED_WAVES = []`; 1 of 45 indexed, so the gate's ≥ 80% rule does not pass), Product schema.
 
-**Honest limits.** The short Rajasthan routes (Kota, Sikar, Khatu) still share most of their text, because they hold nothing route-specific beyond fares, our trip figures and the arrival note: there are no driver answers (`driver.generated.ts` is empty) and no written content. `seo:check` #4 now flags `/jaipur-to-kota-cab` at 1,334 words (floor 1,340). That is a true signal that it is the thinnest Wave 1 page. Making these pages different needs real facts. The cheapest source is the drivers' route answers (`/public/route-knowledge` → `scripts/seo/pull-driver-data.mjs`). Inventing text would not solve it.
+**The weak spot: the Kota, Sikar and Khatu routes.** They are the thinnest and the most alike of the Wave 1 pages, before and after this change. They hold nothing route-specific beyond the fares, our own trip figures and one arrival sentence: there are no driver answers (`driver.generated.ts` is empty) and no written content (`content/routes` has no entry for them). Taking the repeated questions out made them shorter and left a larger share of shared blocks, which is what #3 and #4 now show. **They need real route data, not filler.** Padding them with sentences written to be different would be the scaled-content pattern Google demotes. The cheapest real source is the drivers' route answers (stops, tolls, best time to leave): `/public/route-knowledge` → `scripts/seo/pull-driver-data.mjs`. After that, owner-checked pickup/drop places per route, as Jaipur↔Delhi has. Until then #4 stays red on these five routes on purpose.
 
 ## 4. Owner steps (off-site, ranked by impact)
 
@@ -99,7 +115,7 @@ Untouched: the fare logic, titles ("Cab @ ₹X | One Way Taxi"), the Wave gate (
 
 | When | Check | Target |
 |---|---|---|
-| Deploy day | `npm run seo:check https://www.hellomycabs.com`, `npm run seo:prices` | #3 ≤ 18 pairs, #14 pass |
+| Deploy day | `npm run seo:check https://www.hellomycabs.com`, `npm run seo:prices` | #3 ≤ 16 pairs, #14 pass; #4 lists the 5 Kota/Khatu routes (known gap) |
 | Mon 28 Dec export | "Last crawled" of Wave 1 | ≥ 20 of 44 after 18 Dec |
 | Mon 4 Jan 2027 export | Wave 1 indexed; share of impressions on `http://hellomycabs.com/` | > 15%; < 30% |
 | ~11 Jan 2027 | WEEKLY §10 rule (Wave 1 still < 30% four weeks after a crawl) | then propose the lean route template with driver data |

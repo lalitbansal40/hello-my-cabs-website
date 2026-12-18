@@ -238,10 +238,11 @@ function tierOf(path) {
  * B 1980, C 1670, V 1750 words on the one Wave 1 variant), rounded down. Before C6 the medians
  * were A 3087, B 2165, C 1818.
  */
-// 18 Dec 2026 (PLAN_INDEXING_18DEC.md): re-measured after the route FAQ stopped repeating the
-// page's own sections — the same rule (tier median of that build − 10%, rounded down to tens):
-// A 3008 → 2700, B 1971 → 1770, C 1499 → 1340. V unchanged (the variant page was not touched).
-const WORD_TARGET = { A: 2700, B: 1770, C: 1340, V: 1570 };
+// 18 Dec 2026 (PLAN_INDEXING_18DEC.md, QA): deliberately NOT re-measured after the route FAQ cut.
+// A floor recomputed from the new, shorter build would hide the thin Kota / Sikar / Khatu routes;
+// they stay below it as a known gap until they have real route data (driver answers, written
+// content) — not filler.
+const WORD_TARGET = { A: 2680, B: 1780, C: 1500, V: 1570 };
 /**
  * Questions (12 Dec 2026, PLAN_GSC_FIX_12DEC C9): the 27 Nov policy (ledger L14, route-faq.ts
  * FAQ_MAX) caps a route page at 8 questions, so the old "tier A wants 20" failed all 16 routes
@@ -249,10 +250,10 @@ const WORD_TARGET = { A: 2700, B: 1770, C: 1340, V: 1570 };
  * the questions shown. A variant page (round trip, by car) was not capped by L14: at least 6,
  * the same count in the schema.
  */
-// 18 Dec 2026 (PLAN_INDEXING_18DEC.md): a route's FAQ no longer repeats what its own sections
-// show (the fare table, the per-km line, the round-trip comparison, the family car), so a route
-// with nothing written for it asks two questions — the fare and the drive time. Route pages:
-// 2–8.
+// 18 Dec 2026 (PLAN_INDEXING_18DEC.md): a POLICY CHANGE, not a re-measurement. A route's FAQ no
+// longer repeats what its own sections show (the fare table, the per-km line, the round-trip
+// comparison, the family car), so a route with nothing written for it asks two questions — the
+// fare and the drive time. Route pages: 2–8.
 const FAQ_RANGE = { A: [2, 8], B: [2, 8], C: [2, 8], V: [6, Infinity] };
 
 const isLanding = (p) =>

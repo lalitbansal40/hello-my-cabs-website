@@ -241,18 +241,15 @@ export function buildRouteFaq({
  * At most 8 questions a page (27 Nov 2026, docs/seo/PROMPT_INDEX_RANK_27NOV.md Step 3.10): 20
  * built questions made every route page a long run of the same sentence shapes. The written
  * questions of the route (content/routes `extra`) come first — they are this route's only —
- * then the built ones in the order people search them: fare, time, tolls, cars, one way,
- * round trip, group, stops, airport, best time.
+ * then the built ones in the order people search them: fare, time, tolls, one way, stops,
+ * airport, best time (18 Dec 2026: the questions that repeated a page section are gone).
  */
 export const FAQ_MAX = 8;
 const FAQ_ORDER: ReadonlyArray<RegExp> = [
   /^How much does a taxi/,
   /^How long does the/,
   /^How many tolls/,
-  /^What is the fare for a sedan/,
   /^Is there a one-way taxi/,
-  /^Is a round trip cheaper/,
-  /^Which vehicle should I book/,
   /^Where do people stop/,
   /^Is there an airport charge/,
   /^When is the best time/,
@@ -260,9 +257,6 @@ const FAQ_ORDER: ReadonlyArray<RegExp> = [
   /^How far is/,
   /^Is there a state entry tax/,
   /^Is .* too far for one day/,
-  /^Can I book a tempo traveller/,
-  /^How is a round trip/,
-  /^What is the per-kilometre rate/,
 ];
 export function pickFaq(built: ReadonlyArray<Q>, written: ReadonlyArray<Q> = [], max = FAQ_MAX): Q[] {
   const rank = (q: Q) => {

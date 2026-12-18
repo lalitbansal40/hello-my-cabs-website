@@ -102,9 +102,7 @@ export function buildCityFaq({
   if (small && airport) {
     const ten = small.examples.find((e) => e.hours === 10)?.fareRupees;
     out.push({
-      q: airport
-        ? `Can I hire a car by the hour from ${A}?`
-        : `Can I hire a car by the hour in ${A}?`,
+      q: `Can I hire a car by the hour from ${A}?`,
       a: `Yes. The package is ${small.includedHours} hours and ${small.includedKm} km, from ${rupees(
         small.baseFareRupees,
       )} in a ${small.label.toLowerCase()}${
@@ -113,7 +111,7 @@ export function buildCityFaq({
           : ''
       }. Each extra hour is ${rupees(small.extraPerHour)} in the smallest car${
         ten ? `, so ten hours comes to ${rupees(ten)}` : ''
-      }. ${airport ? 'Useful when a meeting or a family visit starts straight from the flight.' : 'It is what a day of local sightseeing is usually booked as — or a wedding, or errands across the city.'}`,
+      }. Useful when a meeting or a family visit starts straight from the flight.`,
     });
   }
 
@@ -147,15 +145,8 @@ export function buildCityFaq({
 
   // ── What people searching this city ask (content/queries.json, 7 Oct 2026) ──
   const asked = (re: RegExp) => queries.some((s) => re.test(s.toLowerCase()));
-  const smallest = [...packages].sort((x, y) => x.baseFareRupees - y.baseFareRupees)[0];
-  if (!airport && smallest && asked(/local|sightseeing|city taxi|tour/)) {
-    out.push({
-      q: `Can I hire a taxi in ${A} for local sightseeing?`,
-      a: `Yes — by the hour. ${smallest.label}: ${smallest.includedHours} hours and ${smallest.includedKm} km for ${rupees(
-        smallest.baseFareRupees,
-      )}, then ₹${smallest.extraPerHour} for each extra hour. The car and driver go where you want in ${A} for that time.`,
-    });
-  }
+  // "Can I hire a taxi in … for local sightseeing?" is gone too (18 Dec 2026): its answer was the
+  // hourly package the page's own #hourly section prints.
   if (!airport && asked(/airport|railway|station|junction/)) {
     out.push({
       q: `Can I get a taxi from the ${A} railway station or airport?`,

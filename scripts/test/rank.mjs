@@ -75,14 +75,14 @@ await test('route FAQ: 2 to 8, written questions first, then by search order; sc
   const { pickFaq, FAQ_MAX } = await mods.import('lib/route-faq');
   mods.close();
   const built = [
-    { q: 'What is the per-kilometre rate from A to B?', a: '' },
+    { q: 'How many tolls are there between A and B?', a: '' },
     { q: 'How long does the A to B drive take?', a: '' },
     { q: 'How much does a taxi from A to B cost?', a: '' },
     ...Array.from({ length: 12 }, (_, i) => ({ q: `Other ${i}`, a: '' })),
   ];
   const out = pickFaq(built, [{ q: 'Written one', a: '' }]);
   assert.equal(out.length, FAQ_MAX);
-  assert.deepEqual(out.slice(0, 4).map((x) => x.q), ['Written one', 'How much does a taxi from A to B cost?', 'How long does the A to B drive take?', 'What is the per-kilometre rate from A to B?']);
+  assert.deepEqual(out.slice(0, 4).map((x) => x.q), ['Written one', 'How much does a taxi from A to B cost?', 'How long does the A to B drive take?', 'How many tolls are there between A and B?']);
   for (const p of ['/jaipur-to-delhi-cab', '/kota-to-jaipur-cab']) {
     const h = builtHtml(p);
     if (!h) continue;
